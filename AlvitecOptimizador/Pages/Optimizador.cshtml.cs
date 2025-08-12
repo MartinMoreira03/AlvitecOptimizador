@@ -130,78 +130,7 @@ namespace AlvitecOptimizador.Pages
             return RedirectToPage();
         }
 
-        public async Task<IActionResult> OnPostAgregarProyecto()
-        {
-            if (!await VerificarConexionBDAsync())
-                return RedirectToPage();
-
-            var laminasSesion = HttpContext.Session.GetObject<List<Lamina>>("Laminas") ?? new();
-            var ubicacionesSesion = HttpContext.Session.GetObject<List<UbicacionCorte>>("Ubicaciones") ?? new();
-
-            if (laminasSesion.Count == 0 || ubicacionesSesion.Count == 0)
-            {
-                inputsHtmlFormulario();
-                return Page();
-            }
-
-            // Crear proyecto con láminas vacías
-            var proyectoDb = new Proyecto
-            {
-                Nombre = string.IsNullOrWhiteSpace(Proyecto?.Nombre) ? "Proyecto sin nombre" : Proyecto.Nombre,
-                Fecha = Proyecto?.Fecha ?? DateTime.Now,
-                colLaminas = new()
-            };
-
-            // Mapear TempId → Lamina del nuevo proyecto
-            var mapaLaminas = laminasSesion.ToDictionary(
-                l => l.TempId,
-                l => new Lamina
-                {
-                    Ancho = l.Ancho,
-                    Alto = l.Alto,
-                    colCortes = new List<Corte>()
-                }
-            );
-
-            proyectoDb.colLaminas.AddRange(mapaLaminas.Values);
-
-            // Evitar duplicar cortes por TempId
-            var mapaCortes = new Dictionary<Guid, Corte>();
-
-            foreach (var ubicacion in ubicacionesSesion)
-            {
-                var corteOriginal = ubicacion.CorteOriginal;
-                if (corteOriginal?.Lamina?.TempId == null) continue;
-
-                if (!mapaLaminas.TryGetValue(corteOriginal.Lamina.TempId, out var laminaDb))
-                    continue;
-
-                if (!mapaCortes.TryGetValue(corteOriginal.TempId, out var corteDb))
-                {
-                    corteDb = new Corte
-                    {
-                        Ancho = corteOriginal.Ancho,
-                        Alto = corteOriginal.Alto,
-                        colUbicaciones = new List<UbicacionCorte>()
-                    };
-                    laminaDb.colCortes.Add(corteDb);
-                    mapaCortes[corteOriginal.TempId] = corteDb;
-                }
-
-                corteDb.colUbicaciones.Add(new UbicacionCorte
-                {
-                    X = ubicacion.X,
-                    Y = ubicacion.Y,
-                    CorteOriginal = corteDb
-                });
-            }
-
-            _context.Proyecto.Add(proyectoDb);
-            await _context.SaveChangesAsync();
-
-            return RedirectToPage();
-        }
-
+       
         public async Task<IActionResult> OnPostAgregarProyecto()
         {
             if (!await VerificarConexionBDAsync())
