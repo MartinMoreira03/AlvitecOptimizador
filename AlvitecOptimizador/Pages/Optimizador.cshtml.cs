@@ -202,68 +202,172 @@ namespace AlvitecOptimizador.Pages
             return RedirectToPage();
         }
 
+        public async Task<IActionResult> OnPostAgregarProyecto()
+        {
+            if (!await VerificarConexionBDAsync())
+                return RedirectToPage();
+
+            var laminasSesion = HttpContext.Session.GetObject<List<Lamina>>("Laminas") ?? new();
+            var ubicacionesSesion = HttpContext.Session.GetObject<List<UbicacionCorte>>("Ubicaciones") ?? new();
+
+            if (laminasSesion.Count == 0 || ubicacionesSesion.Count == 0)
+            {
+                inputsHtmlFormulario();
+                return Page();
+            }
+
+            // Crear proyecto con láminas vacías
+            var proyectoDb = new Proyecto
+            {
+                Nombre = string.IsNullOrWhiteSpace(Proyecto?.Nombre) ? "Proyecto sin nombre" : Proyecto.Nombre,
+                Fecha = Proyecto?.Fecha ?? DateTime.Now,
+                colLaminas = new()
+            };
+
+            // Mapear TempId → Lamina del nuevo proyecto
+            var mapaLaminas = laminasSesion.ToDictionary(
+                l => l.TempId,
+                l => new Lamina
+                {
+                    Ancho = l.Ancho,
+                    Alto = l.Alto,
+                    colCortes = new List<Corte>()
+                }
+            );
+
+            proyectoDb.colLaminas.AddRange(mapaLaminas.Values);
+
+            // Evitar duplicar cortes por TempId
+            var mapaCortes = new Dictionary<Guid, Corte>();
+
+            foreach (var ubicacion in ubicacionesSesion)
+            {
+                var corteOriginal = ubicacion.CorteOriginal;
+                if (corteOriginal?.Lamina?.TempId == null) continue;
+
+                if (!mapaLaminas.TryGetValue(corteOriginal.Lamina.TempId, out var laminaDb))
+                    continue;
+
+                if (!mapaCortes.TryGetValue(corteOriginal.TempId, out var corteDb))
+                {
+                    corteDb = new Corte
+                    {
+                        Ancho = corteOriginal.Ancho,
+                        Alto = corteOriginal.Alto,
+                        colUbicaciones = new List<UbicacionCorte>()
+                    };
+                    laminaDb.colCortes.Add(corteDb);
+                    mapaCortes[corteOriginal.TempId] = corteDb;
+                }
+
+                corteDb.colUbicaciones.Add(new UbicacionCorte
+                {
+                    X = ubicacion.X,
+                    Y = ubicacion.Y,
+                    CorteOriginal = corteDb
+                });
+            }
+
+            _context.Proyecto.Add(proyectoDb);
+            await _context.SaveChangesAsync();
+
+            return RedirectToPage();
+        }
+
         public async Task<IActionResult> OnPostSeleccionarAsync(int id)
         {
-            // Carga optimizada: AsSplitQuery para evitar joins costosos
-            var proyecto = await _context.Proyecto.AsNoTracking()
-                .AsSplitQuery()
-                .Include(p => p.colLaminas)
-                    .ThenInclude(l => l.colCortes)
-                        .ThenInclude(c => c.colUbicaciones)
-                .FirstOrDefaultAsync(p => p.Id == id);
+            var proyectoData = await _context.Proyecto
+                .AsNoTracking()
+                .Where(p => p.Id == id)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Nombre,
+                    Laminas = p.colLaminas.Select(l => new
+                    {
+                        l.Ancho,
+                        l.Alto,
+                        Cortes = l.colCortes.Select(c => new
+                        {
+                            c.Ancho,
+                            c.Alto,
+                            Ubicaciones = c.colUbicaciones.Select(u => new { u.X, u.Y }).ToList()
+                        }).ToList()
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
 
-            if (proyecto == null)
+            if (proyectoData == null)
                 return NotFound();
 
-            IdProyecto = proyecto.Id;
-            NombreProyecto = proyecto.Nombre;
+            IdProyecto = proyectoData.Id;
+            NombreProyecto = proyectoData.Nombre;
 
-            // Preasignar TempId una sola vez
-            foreach (var lamina in proyecto.colLaminas)
-                lamina.TempId = Guid.NewGuid();
+            var laminasLista = new List<Lamina>();
+            var ubicacionesLista = new List<UbicacionCorte>();
+            var cortesNoUbicados = new List<Corte>();
 
-            // Seleccionar todos los cortes
-            var cortes = proyecto.colLaminas.SelectMany(l => l.colCortes).ToList();
+            var laminasAgrupadas = new Dictionary<(int Ancho, int Alto), int>();
+            var cortesAgrupados = new Dictionary<(int Ancho, int Alto), int>();
 
-            // Separar los cortes ubicados y no ubicados
-            var cortesConUbicacion = new HashSet<int>(
-                cortes.Where(c => c.colUbicaciones != null && c.colUbicaciones.Any())
-                      .Select(c => c.Id));
+            foreach (var laminaDto in proyectoData.Laminas)
+            {
+                var lamina = new Lamina
+                {
+                    Ancho = laminaDto.Ancho,
+                    Alto = laminaDto.Alto,
+                    TempId = Guid.NewGuid()
+                };
+                laminasLista.Add(lamina);
 
-            var cortesNoUbicados = cortes
-                .Where(c => !cortesConUbicacion.Contains(c.Id))
-                .ToList();
 
-            // Agrupar láminas
-            var laminasAgrupadas = proyecto.colLaminas
-                .GroupBy(l => new { l.Ancho, l.Alto })
-                .Select(g => new { g.Key.Ancho, g.Key.Alto, Cantidad = g.Count() })
-                .ToList();
+                var keyLamina = (lamina.Ancho, lamina.Alto);
+                laminasAgrupadas[keyLamina] = laminasAgrupadas.TryGetValue(keyLamina, out var countL)
+                    ? countL + 1
+                    : 1;
 
-            // Agrupar cortes
-            var cortesAgrupados = cortes
-                .GroupBy(c => new { c.Ancho, c.Alto })
-                .Select(g => new { g.Key.Ancho, g.Key.Alto, Cantidad = g.Count() })
-                .ToList();
+                foreach (var corteDto in laminaDto.Cortes)
+                {
+                    var corte = new Corte
+                    {
+                        Ancho = corteDto.Ancho,
+                        Alto = corteDto.Alto,
+                        Lamina = lamina
+                    };
 
-            // Ubicaciones
-            var ubicaciones = cortes
-                .Where(c => c.colUbicaciones != null)
-                .SelectMany(c => c.colUbicaciones.Select(u => new UbicacionCorte(u.X, u.Y, c)))
-                .ToList();
 
-            // Guardar en sesión
-            HttpContext.Session.SetObject("Laminas", proyecto.colLaminas);
-            HttpContext.Session.SetObject("Ubicaciones", ubicaciones);
+                    var keyCorte = (corte.Ancho, corte.Alto);
+                    cortesAgrupados[keyCorte] = cortesAgrupados.TryGetValue(keyCorte, out var countC)
+                        ? countC + 1
+                        : 1;
+
+                    if (corteDto.Ubicaciones.Any())
+                    {
+                        foreach (var u in corteDto.Ubicaciones)
+                        {
+                            var ubicacion = new UbicacionCorte(u.X, u.Y, corte);
+                            ubicacionesLista.Add(ubicacion);
+                        }
+                    }
+                    else
+                    {
+                        cortesNoUbicados.Add(corte);
+                    }
+                }
+            }
+
+
+            HttpContext.Session.SetObject("Laminas", laminasLista);
+            HttpContext.Session.SetObject("Ubicaciones", ubicacionesLista);
             HttpContext.Session.SetObject("CortesNoUbicados", cortesNoUbicados);
 
-            HttpContext.Session.SetObject("Form_AnchoLamina", laminasAgrupadas.Select(l => (int?)l.Ancho).ToList());
-            HttpContext.Session.SetObject("Form_AltoLamina", laminasAgrupadas.Select(l => (int?)l.Alto).ToList());
-            HttpContext.Session.SetObject("Form_LaminasCantidad", laminasAgrupadas.Select(l => (int?)l.Cantidad).ToList());
+            HttpContext.Session.SetObject("Form_AnchoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Ancho).ToList());
+            HttpContext.Session.SetObject("Form_AltoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Alto).ToList());
+            HttpContext.Session.SetObject("Form_LaminasCantidad", laminasAgrupadas.Values.Select(v => (int?)v).ToList());
 
-            HttpContext.Session.SetObject("Form_CortesAncho", cortesAgrupados.Select(c => (int?)c.Ancho).ToList());
-            HttpContext.Session.SetObject("Form_CortesAlto", cortesAgrupados.Select(c => (int?)c.Alto).ToList());
-            HttpContext.Session.SetObject("Form_CortesCantidad", cortesAgrupados.Select(c => (int?)c.Cantidad).ToList());
+            HttpContext.Session.SetObject("Form_CortesAncho", cortesAgrupados.Keys.Select(k => (int?)k.Ancho).ToList());
+            HttpContext.Session.SetObject("Form_CortesAlto", cortesAgrupados.Keys.Select(k => (int?)k.Alto).ToList());
+            HttpContext.Session.SetObject("Form_CortesCantidad", cortesAgrupados.Values.Select(v => (int?)v).ToList());
 
             HttpContext.Session.SetString("NombreProyecto", NombreProyecto);
             HttpContext.Session.SetInt32("IdProyecto", IdProyecto);
