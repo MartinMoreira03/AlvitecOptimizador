@@ -1,0 +1,304 @@
+﻿@page "/Alvitec"
+@using AlvitecOptimizador.Services
+@using AlvitecOptimizador.Models
+@using Microsoft.AspNetCore.Html
+@using Newtonsoft.Json
+@model AlvitecOptimizador.Pages.OptimizadorModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Optimización de Cortes</title>
+    <link rel="stylesheet" href="~/css/style.css" asp-append-version="true" />
+    <script src="~/js/dibujarLamina.js" asp-append-version="true"></script>
+    <script src="~/js/exportarLamina.js" asp-append-version="true"></script>
+    <script src="~/js/formulariosComportamiento.js" asp-append-version="true"></script>
+    <script src="~/js/paginacion.js" asp-append-version="true"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.0/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib/dist/pdf-lib.min.js"></script>
+    
+
+</head>
+<body>
+
+
+
+    <!-- Formulario oculto para agregar proyecto -->
+    <div id="formularioProyecto" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="cerrarFormulario()">&times;</span>
+            <h2>Nuevo Proyecto</h2>
+            <form method="post">
+                <label>Nombre:</label>
+                <input type="text" asp-for="Proyecto.Nombre" required />
+                <label>Fecha:</label>
+                <input type="date" asp-for="Proyecto.Fecha" required />
+                <button type="submit" asp-page-handler="AgregarProyecto">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <!--Lista de proyectos -->
+
+
+    <div id="ventanaProyectos" class="modal" aria-hidden="true" role="dialog" tabindex="-1">
+        <div class="modal-content" role="document">
+            <button class="close" aria-label="Cerrar ventana" onclick="toggleVentana()">&times;</button>
+
+            <input type="search"
+                   id="buscarProyecto"
+                   placeholder="Buscar proyecto..."
+                   onkeyup="filtrarProyectos()"
+                   autocomplete="off"
+                   spellcheck="false" />
+            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
+                <input type="date" id="filtroFecha" onchange="PaginacionProyectos.filtrar()" />
+
+                <select id="ordenarPor" onchange="PaginacionProyectos.filtrar()">
+                    <option value="">Ordenar por...</option>
+                    <option value="nombre">Nombre (A-Z)</option>
+                    <option value="fecha">Fecha (más reciente primero)</option>
+                </select>
+            </div>
+
+            <table class="tabla-proyectos" role="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col" style="width: 180px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="listaProyectos">
+                    @foreach (var proyecto in Model.Proyectos)
+                    {
+                        <tr>
+                            <td>@proyecto.Nombre</td>
+                            <td>@proyecto.Fecha.ToString("yyyy-MM-dd")</td>
+                            <td class="acciones">
+                                <form method="post" asp-page-handler="Seleccionar" asp-route-id="@proyecto.Id" style="display:inline">
+                                    <button type="submit" class="btn btn-primary" title="Seleccionar proyecto">Seleccionar</button>
+                                </form>
+                                <form method="post" asp-page-handler="Eliminar" asp-route-id="@proyecto.Id" style="display:inline" onsubmit="return confirm('¿Estás seguro que deseas eliminar este proyecto?');">
+                                    <button type="submit" class="btn btn-danger" title="Eliminar proyecto">Eliminar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <!-- contenedor para botones de paginación -->
+            <div id="paginadorProyectos" style="text-align:center; margin-top:10px;">
+                <div id="paginadorProyectos" style="text-align:center; margin-top: 10px;">
+                    <button id="btn-first-proyectos">« Primero</button>
+                    <button id="btn-prev-proyectos">‹ Anterior</button>
+                    <span id="pagina-actual-proyectos">1</span> / <span id="pagina-total-proyectos">1</span>
+                    <button id="btn-next-proyectos">Siguiente ›</button>
+                    <button id="btn-last-proyectos">Último »</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="main-content">
+        <div class="top-bar">
+            <div class="top-bar-left">
+                <button onclick="mostrarFormulario()">Agregar Proyecto</button>
+                <button onclick="toggleVentana()">Ver Proyectos</button>
+                @if (Model.MostrarBotonModificar)
+                {
+                    <form method="post" asp-page-handler="Modificar">
+                        <input type="hidden" asp-for="IdProyecto" />
+                        <label>Nombre de proyecto:</label>
+                        <input type="text" name="NombreProyecto" value="@Model.NombreProyecto" />
+                        <button type="submit" class="btn btn-primary">Modificar</button>
+                    </form>
+                }
+                @if (TempData["MensajeExito"] != null)
+                {
+                    <div style="background-color: #d4edda; color: #155724; padding: 3px; border-radius: 5px; margin-bottom: 3px;">
+                        @TempData["MensajeExito"]
+                    </div>
+                }
+            </div>
+
+            <div class="top-bar-right">
+                <button type="submit" form="formPrincipal" class="optimizar-button">Optimizar</button>
+
+                <form method="post">
+                    <button type="submit" class="limpiar-button" asp-page-handler="Reset">Limpiar Todo</button>
+                </form>
+                <details>
+                    <summary>Exportar</summary>
+                    <div>
+                        <button onclick="exportarPDF()">Exportar a PDF</button>
+                        <button onclick="exportarImagenes()">Exportar como Imágenes</button>
+
+                    </div>
+                </details>
+                <button class="imprimir-btn" onclick="imprimirCortes()">
+                    Imprimir
+                </button>
+
+
+            </div>
+        </div>
+        <div class="sidebar">
+
+            <form asp-page-handler="ImportarArchivos" method="post" enctype="multipart/form-data">
+
+                <input type="file" id="archivo" name="archivo" accept=".xlsx,.pdf" required />
+                <button type="submit">Importar</button>
+            </form>
+            <form id="formPrincipal" method="post" asp-page-handler="Optimizar" onsubmit="return validarFormulario(event)" novalidate>
+                <!-- Aquí van todos tus inputs de láminas, cortes, etc. -->
+                <h3>Láminas</h3>
+                <table id="laminasTable">
+                    <thead>
+                        <tr>
+                            <th>Ancho</th>
+                            <th>Alto</th>
+                            <th>Cant.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < (Model.AnchoLamina?.Count ?? 5); i++)
+                        {
+                            <tr class="lamina">
+                                <td>
+                                    <input type="number" min="0" name="AnchoLamina[@i]"
+                                           value="@(Model.AnchoLamina != null && Model.AnchoLamina.Count > i && Model.AnchoLamina[i].HasValue && Model.AnchoLamina[i] > 0 ? Model.AnchoLamina[i].ToString() : "")" />
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="AltoLamina[@i]"
+                                           value="@(Model.AltoLamina != null && Model.AltoLamina.Count > i && Model.AltoLamina[i].HasValue && Model.AltoLamina[i] > 0 ? Model.AltoLamina[i].ToString() : "")" />
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="LaminasCantidad[@i]"
+                                           value="@(Model.LaminasCantidad != null && Model.LaminasCantidad.Count > i && Model.LaminasCantidad[i].HasValue && Model.LaminasCantidad[i] > 0 ? Model.LaminasCantidad[i].ToString() : "")" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <button type="button" class="secondary-button" onclick="agregarLamina()">Agregar más Láminas</button>
+
+                <h3>Cortes</h3>
+                <table id="cortesTable">
+                    <thead>
+                        <tr>
+                            <th>Ancho</th>
+                            <th>Alto</th>
+                            <th>Cant.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < (Model.CortesAncho?.Count ?? 5); i++)
+                        {
+                            <tr class="corte">
+                                <td>
+                                    <input type="number" min="0" name="CortesAncho[@i]"
+                                           value="@(Model.CortesAncho != null && Model.CortesAncho.Count > i && Model.CortesAncho[i].HasValue && Model.CortesAncho[i] > 0 ? Model.CortesAncho[i].ToString() : "")" />
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="CortesAlto[@i]"
+                                           value="@(Model.CortesAlto != null && Model.CortesAlto.Count > i && Model.CortesAlto[i].HasValue && Model.CortesAlto[i] > 0 ? Model.CortesAlto[i].ToString() : "")" />
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="CortesCantidad[@i]"
+                                           value="@(Model.CortesCantidad != null && Model.CortesCantidad.Count > i && Model.CortesCantidad[i].HasValue && Model.CortesCantidad[i] > 0 ? Model.CortesCantidad[i].ToString() : "")" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <button type="button" class="secondary-button" onclick="agregarCorte()">Agregar más Cortes</button>
+
+            </form>
+        
+        </div>
+
+        @if (Model.CortesNoUbicados != null && Model.CortesNoUbicados.Any())
+        {
+            <div id="cortes-no-ubicados" class="show">
+                <button class="close" onclick="toggleNoUbicados()">&times;</button>
+                <h2>Láminas insuficientes para que entren los cortes</h2>
+                <div class="lista-cortes-no-ubicados">
+                    @foreach (var noubicados in Model.CortesNoUbicados
+                                    .GroupBy(c => new { c.Ancho, c.Alto }))
+                    {
+                        <div class="item-corte">
+                            @noubicados.Key.Ancho x @noubicados.Key.Alto  Cantidad: @noubicados.Count()
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        @functions {
+            HtmlString ControlesPaginador()
+            {
+                return new HtmlString(@"
+                <div class='controles-paginador'>
+                <button id='btn-first' disabled>« Primero</button>
+                <button id='btn-prev' disabled>‹ Anterior</button>
+                <span id='pagina-actual'>1</span> / <span id='pagina-total'>1</span>
+                <button id='btn-next' disabled>Siguiente ›</button>
+                <button id='btn-last' disabled>Último »</button>
+                </div>
+                ");
+            }
+        }
+
+        <div id="paginador">
+            @if (Model.UbicacionesCorte != null && Model.UbicacionesCorte.Any()
+                        && Model.LaminasOptimizadas != null && Model.LaminasOptimizadas.Any())
+            {
+                var laminas = Model.LaminasOptimizadas;
+                var ubicaciones = Model.UbicacionesCorte;
+
+                foreach (var lamina in laminas)
+                {
+                    var cortesEnEstaLamina = ubicaciones
+                    .Where(u => u.CorteOriginal.Lamina != null && u.CorteOriginal.Lamina.TempId == lamina.TempId)
+                    .ToList();
+
+                    if (!cortesEnEstaLamina.Any())
+                        continue;
+
+                    var canvasId = $"laminaCanvas_{lamina.TempId}";
+                    <div class="lamina-canvas-container"
+                         data-ancho="@lamina.Ancho"
+                         data-alto="@lamina.Alto"
+                         data-ubicaciones='@Html.Raw(JsonConvert.SerializeObject(cortesEnEstaLamina))'
+                         data-canvasid="@canvasId"
+                         style="display:none;">
+                        <h4>Lámina @lamina.TempId – @lamina.Ancho x @lamina.Alto</h4>
+                        <div id="canvasContainer_@lamina.TempId">
+                            <canvas id="@canvasId"></canvas>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+        <aside id="panelReporte" class="panel-reporte">
+            <h2>Reporte de Desperdicio</h2>
+            <div id="contenidoReporte"></div>
+        </aside>
+
+        @ControlesPaginador()
+
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                inicializarPaginacionLaminas();
+            });
+        </script>
+    </div>
+</body>
+</html>

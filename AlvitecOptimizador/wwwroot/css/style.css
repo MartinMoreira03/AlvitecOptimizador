@@ -1,0 +1,539 @@
+﻿/* Contenedor del canvas: ocupa el ancho completo disponible, con algo de padding */
+:root {
+    --sidebar-width: 300px;
+    --topbar-height: 50px;
+}
+
+/* ==========================================
+   Reset box-sizing
+   ========================================== */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+/* ==========================================
+   Canvas y modal
+   ========================================== */
+
+.canvas-container {
+  width: 90vw;
+  max-height: 90vh;
+  overflow: auto;
+  border: 2px solid #ccc;
+  padding: 10px;
+  box-sizing: border-box;
+
+  /* Ajusta este valor para desplazar más o menos a la derecha */
+  margin-left: 20px;
+}
+
+.lamina-canvas {
+  width: 100%;
+  height: auto;
+  background-color: #f9f9f9;
+  display: block;
+  /* Hemos eliminado margin: 0 auto para que no se centre */
+}
+.lamina-canvas-container {
+    margin-left: 130px; /* ajústalo a tu gusto */
+}
+/* Si quieres empujar TODO el main-content un poco más a la derecha, añade: */
+.main-content {
+  padding-top: var(--topbar-height);
+  margin-left: calc(var(--sidebar-width) + 20px);
+  transition: margin-left 0.3s ease;
+}
+/*modal geeral*/
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    z-index: 1300;
+    overflow-y: auto;
+    padding: 1rem 0.5rem; /* menos padding */
+    transition: opacity 0.3s ease;
+}
+
+    /* Mostrar modal */
+    .modal.show {
+        display: block;
+        opacity: 1;
+    }
+
+/* Contenido modal */
+.modal-content {
+    background-color: #fff;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 1rem 1.5rem; /* menos padding */
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    position: relative;
+}
+
+/* Botón cerrar */
+.close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: transparent;
+    border: none;
+    font-size: 2rem;
+    font-weight: bold;
+    color: #333;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+    .close:hover,
+    .close:focus {
+        color: #007acc;
+        outline: none;
+    }
+
+/* Título */
+.modal-content h2 {
+    margin-top: 0;
+    margin-bottom: 0.5rem; /* menos espacio inferior */
+    font-weight: 700;
+    color: #222;
+    font-size: 1.5rem; /* ligeramente menor */
+    text-align: center;
+}
+
+/* Buscador */
+#buscarProyecto {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin: 0 auto 1rem auto;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.9rem;
+    border: 1.5px solid #ddd;
+    border-radius: 5px;
+    transition: border-color 0.2s ease;
+}
+
+    #buscarProyecto:focus {
+        outline: none;
+        border-color: #007acc;
+        box-shadow: 0 0 4px rgba(0, 122, 204, 0.5);
+    }
+
+/* Tabla proyectos */
+.tabla-proyectos {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+    .tabla-proyectos th,
+    .tabla-proyectos td {
+        padding: 0.25rem 0.5rem; /* menos padding */
+        border-bottom: 1px solid #eee;
+        text-align: left;
+        vertical-align: middle;
+        font-size: 0.85rem; /* más pequeño */
+        line-height: 1.1; /* más compacto */
+    }
+
+    .tabla-proyectos thead th {
+        font-weight: 600;
+    }
+
+    .tabla-proyectos tbody tr:hover {
+        background-color: #f5faff;
+    }
+
+/* Acciones botones */
+.acciones {
+    display: flex;
+    gap: 0.15rem; /* menos espacio entre botones */
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+    .acciones form,
+    .acciones button {
+        margin: 0;
+        padding: 0.2rem 0.4rem; /* botones más pequeños */
+        font-size: 0.8rem;
+        min-width: 65px; /* ancho reducido */
+    }
+
+/* Botones estandar */
+.btn {
+    font-size: 0.85rem;
+    padding: 0.3rem 0.6rem;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    color: #fff;
+    user-select: none;
+    min-width: 70px;
+    text-align: center;
+}
+
+/* Botones primarios */
+.btn-primary {
+    background-color: #007acc;
+}
+
+    .btn-primary:hover,
+    .btn-primary:focus {
+        background-color: #005fa3;
+        outline: none;
+    }
+
+/* Botones secundarios */
+.btn-secondary {
+    background-color: #6c757d;
+}
+
+    .btn-secondary:hover,
+    .btn-secondary:focus {
+        background-color: #5a6268;
+        outline: none;
+    }
+
+/* Botones de peligro */
+.btn-danger {
+    background-color: #dc3545;
+}
+
+    .btn-danger:hover,
+    .btn-danger:focus {
+        background-color: #c82333;
+        outline: none;
+    }
+
+/* Texto oculto */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    border: 0 !important;
+}
+
+.close {
+    float: right;
+    font-size: 28px;
+    cursor: pointer;
+}
+/* 
+   Sidebar Menu Izquierdo
+   */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background-color: #fff;
+    border-right: 1px solid #ddd;
+    padding: 20px;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    z-index: 1000;
+    overflow-y: auto;
+}
+
+    .sidebar h2 {
+        margin-top: 0;
+        font-size: 18px;
+        color: #000;
+    }
+
+    .sidebar h3 {
+        border-bottom: 1px solid #eee;
+        padding-bottom: 5px;
+        margin-top: 15px;
+        font-size: 15px;
+        color: #000;
+    }
+
+    .sidebar button {
+        display: block;
+        width: 100%;
+        margin: 4px 0;
+        padding: 6px 10px;
+        font-size: 13px;
+        background-color: #007acc;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+        .sidebar button:hover {
+            background-color: #005fa3;
+        }
+
+    .sidebar .secondary-button {
+        background-color: #f0f0f0;
+        color: #000;
+        border: 1px solid #ccc;
+    }
+
+        .sidebar .secondary-button:hover {
+            background-color: #e0e0e0;
+        }
+
+    .sidebar table {
+        width: 100%;
+        margin-bottom: 10px;
+        border-collapse: collapse;
+    }
+
+    .sidebar th {
+        text-align: left;
+        font-size: 12px;
+        color: #333;
+    }
+
+    .sidebar td {
+        padding: 3px 0;
+    }
+
+    .sidebar input[type="number"] {
+        width: 100%;
+        padding: 4px 5px;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        font-size: 13px;
+    }
+
+/* 
+   Top-bar Menu de arriba */
+.top-bar {
+    position: fixed;
+    top: 0;
+    left: var(--sidebar-width);
+    width: calc(100% - var(--sidebar-width));
+    height: var(--topbar-height);
+    background-color: #fff;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    z-index: 1100;
+}
+
+.top-bar-left {
+    display: flex;
+    gap: 8px;
+}
+
+.top-bar-right {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.top-bar button,
+.top-bar summary {
+    padding: 6px 12px;
+    font-size: 14px;
+    background-color: #007acc;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+    .top-bar button:hover,
+    .top-bar summary:hover {
+        background-color: #005fa3;
+    }
+
+    .top-bar button.secondary-button {
+        background-color: #f0f0f0;
+        color: #000;
+        border: 1px solid #ccc;
+    }
+
+        .top-bar button.secondary-button:hover {
+            background-color: #e0e0e0;
+        }
+
+    .top-bar button.optimizar-button {
+        background-color: #28a745;
+    }
+
+        .top-bar button.optimizar-button:hover {
+            background-color: #218838;
+        }
+
+    .top-bar button.limpiar-button {
+        background-color: #dc3545;
+    }
+
+        .top-bar button.limpiar-button:hover {
+            background-color: #c82333;
+        }
+
+/* Detalles desplegables */
+.top-bar details {
+    position: relative;
+}
+
+    .top-bar details summary {
+        list-style: none;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .top-bar details summary::-webkit-details-marker {
+            display: none;
+        }
+
+    .top-bar details[open] > div {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 6px 10px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+        z-index: 1200;
+    }
+
+    .top-bar details > div button {
+        width: 150px;
+        margin: 4px 0;
+        background-color: #007acc;
+        color: #fff;
+        border-radius: 3px;
+    }
+
+        .top-bar details > div button:hover {
+            background-color: #005fa3;
+        }
+
+/* 
+   Main content
+   */
+.main-content {
+    padding-top: var(--topbar-height);
+    margin-left: var(--sidebar-width);
+    transition: margin-left 0.3s ease;
+}
+#cortes-no-ubicados {
+    position: fixed;
+    top: var(--topbar-height);
+    right: 0;
+    width: var(--sidebar-width);
+    height: calc(100vh - var(--topbar-height));
+    background-color: #fff;
+    border-left: 1px solid #ddd;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
+    padding: 1rem;
+    overflow-y: auto;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    z-index: 1150;
+    display: none; /* oculto por defecto */
+    transition: transform 0.3s ease;
+    transform: translateX(100%); /* fuera de vista */
+}
+
+    #cortes-no-ubicados.show {
+        display: block;
+        transform: translateX(0);
+    }
+
+    /* Título dentro del panel */
+    #cortes-no-ubicados h2 {
+        margin-top: 0;
+        font-size: 1.2rem;
+        color: #222;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.5rem;
+    }
+
+    /* Botón cerrar */
+    #cortes-no-ubicados .close {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        background: transparent;
+        border: none;
+        font-size: 1.5rem;
+        color: #333;
+        cursor: pointer;
+        transition: color 0.2s ease;
+    }
+
+        #cortes-no-ubicados .close:hover,
+        #cortes-no-ubicados .close:focus {
+            color: #007acc;
+            outline: none;
+        }
+
+/* Lista de cortes no ubicados */
+.lista-cortes-no-ubicados {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+    .lista-cortes-no-ubicados .item-corte {
+        padding: 0.5rem;
+        background-color: #f9f9f9;
+        border: 1px solid #eee;
+        border-radius: 5px;
+        font-size: 0.9rem;
+        color: #333;
+    }
+/* 
+   Responsive (móvil)
+   */
+@media (max-width: 768px) {
+    .top-bar {
+        left: 0;
+        width: 100%;
+    }
+
+    .main-content {
+        margin-left: 0;
+    }
+}
+.panel-reporte {
+    position: fixed;
+    top: var(--topbar-height);
+    right: 0;
+    width: 420px; /* ANCHO AUMENTADO */
+    height: calc(100vh - var(--topbar-height));
+    background-color: #fff;
+    border-left: 1px solid #ddd;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
+    padding: 1.2rem;
+    overflow-y: auto;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    z-index: 900;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+    .panel-reporte h2 {
+        margin-top: 0;
+        font-size: 1.2rem;
+        color: #222;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.5rem;
+    }
