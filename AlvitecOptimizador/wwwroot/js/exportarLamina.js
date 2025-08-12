@@ -7,7 +7,7 @@ async function exportarPDF() {
     }
 
     // === Ancho fijo en px y conversión a mm ===
-    const anchoVisualFijo = 385;            // mismo ancho que en dibujarLamina (px)
+    const anchoVisualFijo = 450;            // mismo ancho que en dibujarLamina (px)
     const mmPorPixel = 0.264583;            // 1px ≈ 0.264583 mm
     const pdfWidth = anchoVisualFijo * mmPorPixel;  // ancho imagen en PDF (mm)
 
