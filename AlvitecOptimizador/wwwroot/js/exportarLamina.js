@@ -6,12 +6,10 @@ async function exportarPDF() {
         return;
     }
 
-    // === Ancho fijo en px y conversión a mm ===
-    const anchoVisualFijo = 450;            // mismo ancho que en dibujarLamina (px)
-    const mmPorPixel = 0.264583;            // 1px ≈ 0.264583 mm
-    const pdfWidth = anchoVisualFijo * mmPorPixel;  // ancho imagen en PDF (mm)
+    const anchoVisualFijo = 450;
+    const mmPorPixel = 0.264583;
+    const pdfWidth = anchoVisualFijo * mmPorPixel;
 
-    // Overlay de progreso (igual que antes)…
     const overlay = document.createElement("div");
     Object.assign(overlay.style, {
         position: "fixed", top: 0, left: 0,
@@ -21,25 +19,52 @@ async function exportarPDF() {
         alignItems: "center", flexDirection: "column",
         zIndex: 9999
     });
+
     const progresoTexto = document.createElement("div");
     progresoTexto.style.color = "white";
     progresoTexto.style.marginBottom = "10px";
     progresoTexto.textContent = "0%";
+
     const barraProgreso = document.createElement("div");
     Object.assign(barraProgreso.style, {
         width: "80%", height: "20px",
         background: "#ccc", borderRadius: "10px",
         overflow: "hidden"
     });
+
     const progresoInterno = document.createElement("div");
     Object.assign(progresoInterno.style, {
         width: "0%", height: "100%",
         background: "#4caf50", transition: "width 0.2s"
     });
+
     barraProgreso.appendChild(progresoInterno);
+
+    // Botón Cancelar
+    const botonCancelar = document.createElement("button");
+    botonCancelar.textContent = "Cancelar";
+    Object.assign(botonCancelar.style, {
+        marginTop: "15px",
+        padding: "8px 16px",
+        fontSize: "16px",
+        cursor: "pointer",
+        borderRadius: "5px",
+        border: "none",
+        backgroundColor: "#f44336",
+        color: "white"
+    });
+
     overlay.appendChild(progresoTexto);
     overlay.appendChild(barraProgreso);
+    overlay.appendChild(botonCancelar);
     document.body.appendChild(overlay);
+
+    let cancelado = false;
+    botonCancelar.onclick = () => {
+        cancelado = true;
+        botonCancelar.disabled = true;
+        botonCancelar.textContent = "Cancelando...";
+    };
 
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF("p", "mm", "a4");
@@ -47,8 +72,13 @@ async function exportarPDF() {
     let isFirstPage = true;
 
     for (let i = 0; i < contenedores.length; i++) {
+        if (cancelado) {
+            alert("Exportación cancelada.");
+            document.body.removeChild(overlay);
+            return; // Sale de la función sin guardar PDF
+        }
+
         const cont = contenedores[i];
-        // Forzar dibujo si falta
         if (!cont.dataset.dibujado) {
             const ancho = parseFloat(cont.dataset.ancho);
             const alto = parseFloat(cont.dataset.alto);
@@ -65,17 +95,14 @@ async function exportarPDF() {
         if (!isFirstPage) pdf.addPage();
         isFirstPage = false;
 
-        // Título centrado
         pdf.setFontSize(14);
         pdf.text(titulo, pageWidth / 2, 20, { align: 'center' });
 
-        // Imagen centrada
         const props = pdf.getImageProperties(dataURL);
         const pdfHeight = (props.height * pdfWidth) / props.width;
         const xCenter = (pageWidth - pdfWidth) / 2;
         pdf.addImage(dataURL, "JPEG", xCenter, 30, pdfWidth, pdfHeight);
 
-        // Actualizar progreso
         const porcentaje = Math.round(((i + 1) / contenedores.length) * 100);
         progresoInterno.style.width = porcentaje + "%";
         progresoTexto.textContent = porcentaje + "%";
