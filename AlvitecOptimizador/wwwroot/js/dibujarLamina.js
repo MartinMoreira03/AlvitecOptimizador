@@ -75,7 +75,7 @@
         ctx.restore();
     });
     mostrarReporteDesperdicio();
-    console.log("Dibujando canvas: ", altoLamina, anchoLamina, canvasId, ubicaciones);
+
 };
 window.mostrarReporteDesperdicio = function () {
     const laminas = document.querySelectorAll('.lamina-canvas-container');
