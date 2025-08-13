@@ -1,8 +1,71 @@
 ﻿function inicializarPaginacionLaminas(itemsPorPagina = 10) {
-    const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
-    let paginaActual = 0;
-    const totalPaginas = Math.ceil(contenedores.length / itemsPorPagina);
+    function normalizarUbicaciones(ubicaciones) {
+        if (!Array.isArray(ubicaciones)) return [];
+        const arr = ubicaciones.map(u => {
+            const x = Number(u.X) || 0;
+            const y = Number(u.Y) || 0;
+            const w = Number((u.CorteOriginal && u.CorteOriginal.Ancho) || u.Ancho || 0);
+            const h = Number((u.CorteOriginal && u.CorteOriginal.Alto) || u.Alto || 0);
+            return { x, y, w, h };
+        });
+        arr.sort((a, b) => {
+            if (a.x !== b.x) return a.x - b.x;
+            if (a.y !== b.y) return a.y - b.y;
+            if (a.w !== b.w) return a.w - b.w;
+            return a.h - b.h;
+        });
+        return arr;
+    }
 
+    // 1) Obtener todos los contenedores inicialmente y agrupar por signature
+    const contenedoresIniciales = Array.from(document.querySelectorAll('.lamina-canvas-container'));
+    const grupos = new Map();
+
+    contenedoresIniciales.forEach(div => {
+        const ancho = +div.dataset.ancho || 0;
+        const alto = +div.dataset.alto || 0;
+        let ubicaciones = [];
+        try { ubicaciones = JSON.parse(div.dataset.ubicaciones || '[]'); } catch (e) { ubicaciones = []; }
+
+        let signature = div.dataset.signature;
+        if (!signature) {
+            const norm = normalizarUbicaciones(ubicaciones);
+            signature = `${ancho}x${alto}|` + JSON.stringify(norm);
+            try { div.dataset.signature = signature; } catch (e) { /* ignore */ }
+        }
+
+        if (!grupos.has(signature)) grupos.set(signature, []);
+        grupos.get(signature).push(div);
+    });
+
+    // 2) Mantener sólo la primera lámina de cada grupo, anotar cantidad y eliminar las demás del DOM
+    grupos.forEach((lista, signature) => {
+        const cantidad = lista.length;
+        const primera = lista[0];
+        try {
+            primera.dataset.cantidad = `${cantidad}`;      // <--- aquí guardamos la cantidad
+            primera.dataset.signature = signature;         // aseguramos signature en el representante
+        } catch (e) { /* ignore */ }
+
+        for (let i = 1; i < lista.length; i++) {
+            const dup = lista[i];
+            try {
+                if (dup && dup.parentNode) dup.parentNode.removeChild(dup);
+                else if (dup && typeof dup.remove === 'function') dup.remove();
+            } catch (e) {
+                console.warn('No se pudo eliminar duplicado de la vista:', e);
+            }
+        }
+    });
+
+    // 3) Reconstruir la lista de contenedores reales (únicos) que sí vamos a paginar
+    let contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
+
+    // 4) variables de paginación
+    let paginaActual = 0;
+    const totalPaginas = Math.max(1, Math.ceil(contenedores.length / itemsPorPagina));
+
+    // obtener elementos del DOM (botones y spans)
     const btnFirst = document.getElementById('btn-first');
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
@@ -10,29 +73,43 @@
     const spanPaginaActual = document.getElementById('pagina-actual');
     const spanPaginaTotal = document.getElementById('pagina-total');
 
-    // Overlay de carga
-    const overlay = document.createElement("div");
-    Object.assign(overlay.style, {
-        position: "fixed", top: 0, left: 0,
-        width: "100%", height: "100%",
-        background: "rgba(0,0,0,0.6)",
-        display: "flex", justifyContent: "center", alignItems: "center",
-        color: "#fff", fontSize: "20px", zIndex: 9999,
-        display: "none"
-    });
-    overlay.textContent = "Cargando láminas...";
-    document.body.appendChild(overlay);
+    // overlay (si no existe, crear)
+    let overlay = document.getElementById('overlay-cargando-laminas');
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = 'overlay-cargando-laminas';
+        Object.assign(overlay.style, {
+            position: "fixed", top: 0, left: 0,
+            width: "100%", height: "100%",
+            background: "rgba(0,0,0,0.6)",
+            display: "flex", justifyContent: "center", alignItems: "center",
+            color: "#fff", fontSize: "20px", zIndex: 9999,
+            display: "none"
+        });
+        overlay.textContent = "Cargando láminas...";
+        document.body.appendChild(overlay);
+    }
+
+    // Actualizar reporte después de agrupar (así el reporte usa data-cantidad)
+    if (typeof window.mostrarReporteDesperdicio === 'function') {
+        try { window.mostrarReporteDesperdicio(); } catch (e) { console.warn('mostrarReporteDesperdicio falló:', e); }
+    }
 
     async function actualizarVista() {
         overlay.style.display = "flex";
 
+        // recalc contenedores por si algo cambió en el DOM
+        contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
+
         const inicio = paginaActual * itemsPorPagina;
         const fin = inicio + itemsPorPagina;
 
+        // ocultar todo
         contenedores.forEach((div) => {
             div.style.display = 'none';
         });
 
+        // mostrar sólo los representantes de esta página
         const visibles = contenedores.slice(inicio, fin);
 
         for (const div of visibles) {
@@ -41,60 +118,43 @@
             if (!div.dataset.dibujado) {
                 const ancho = parseFloat(div.dataset.ancho);
                 const alto = parseFloat(div.dataset.alto);
-                const ubicaciones = JSON.parse(div.dataset.ubicaciones);
+                const ubicaciones = JSON.parse(div.dataset.ubicaciones || '[]');
                 const canvasId = div.dataset.canvasid;
 
                 await new Promise(requestAnimationFrame);
-                await window.dibujarLamina(canvasId, ancho, alto, ubicaciones);
+                try {
+                    await window.dibujarLamina(canvasId, ancho, alto, ubicaciones);
+                } catch (e) {
+                    // dibujarLamina puede ser sync; ignorar error de await
+                    try { window.dibujarLamina(canvasId, ancho, alto, ubicaciones); } catch (err) { console.error(err); }
+                }
                 div.dataset.dibujado = "true";
             }
         }
 
-        spanPaginaActual.textContent = paginaActual + 1;
-        spanPaginaTotal.textContent = totalPaginas;
+        // indicadores
+        if (spanPaginaActual) spanPaginaActual.textContent = (paginaActual + 1).toString();
+        if (spanPaginaTotal) spanPaginaTotal.textContent = totalPaginas.toString();
 
-        // Habilitar/deshabilitar botones
-        btnPrev.disabled = paginaActual === 0;
-        btnFirst.disabled = paginaActual === 0;
-        btnNext.disabled = paginaActual >= totalPaginas - 1;
-        btnLast.disabled = paginaActual >= totalPaginas - 1;
+        if (btnPrev) btnPrev.disabled = paginaActual === 0;
+        if (btnFirst) btnFirst.disabled = paginaActual === 0;
+        if (btnNext) btnNext.disabled = paginaActual >= totalPaginas - 1;
+        if (btnLast) btnLast.disabled = paginaActual >= totalPaginas - 1;
 
         overlay.style.display = "none";
     }
 
-    btnPrev.addEventListener('click', () => {
-        if (paginaActual > 0) {
-            paginaActual--;
-            actualizarVista();
-        }
-    });
-
-    btnNext.addEventListener('click', () => {
-        if (paginaActual < totalPaginas - 1) {
-            paginaActual++;
-            actualizarVista();
-        }
-    });
-
-    btnFirst.addEventListener('click', () => {
-        if (paginaActual > 0) {
-            paginaActual = 0;
-            actualizarVista();
-        }
-    });
-
-    btnLast.addEventListener('click', () => {
-        if (paginaActual < totalPaginas - 1) {
-            paginaActual = totalPaginas - 1;
-            actualizarVista();
-        }
-    });
+    if (btnPrev) btnPrev.addEventListener('click', () => { if (paginaActual > 0) { paginaActual--; actualizarVista(); } });
+    if (btnNext) btnNext.addEventListener('click', () => { if (paginaActual < totalPaginas - 1) { paginaActual++; actualizarVista(); } });
+    if (btnFirst) btnFirst.addEventListener('click', () => { if (paginaActual > 0) { paginaActual = 0; actualizarVista(); } });
+    if (btnLast) btnLast.addEventListener('click', () => { if (paginaActual < totalPaginas - 1) { paginaActual = totalPaginas - 1; actualizarVista(); } });
 
     // Primera carga
     actualizarVista();
 }
 
 window.inicializarPaginacionLaminas = inicializarPaginacionLaminas;
+
 
 window.PaginacionProyectos = (function () {
     let _paginaActual = 1;
