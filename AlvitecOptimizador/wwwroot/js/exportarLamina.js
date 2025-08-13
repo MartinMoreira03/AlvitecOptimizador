@@ -121,7 +121,7 @@ async function imprimirCortes() {
     }
 
     // === Ancho fijo para impresión ===
-    const anchoVisualFijo = 385; // px
+    const anchoVisualFijo = 450; // px
 
     const ventana = window.open('', '_blank');
     ventana.document.write(`
@@ -164,7 +164,7 @@ async function imprimirCortes() {
 
         const tituloHTML = cont.querySelector("h4").outerHTML;
         const canvas = cont.querySelector("canvas");
-        const dataURL = canvas.toDataURL("image/png");
+        const dataURL = canvas.toDataURL("image/jpeg", 0.0);
 
         ventana.document.write(`
             <div class="lamina-canvas-container">
