@@ -190,6 +190,10 @@ function agregarCorte() {
       `;
     tableBody.appendChild(newRow);
 }
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    sidebar.classList.toggle('show');
+}
 
 // ventana cortes no ubicados
 function toggleNoUbicados() {

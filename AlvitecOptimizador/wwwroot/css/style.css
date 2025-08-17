@@ -309,7 +309,35 @@
         border-radius: 3px;
         font-size: 13px;
     }
+#toggleSidebarBtn {
+    display: none; /* se mostrará solo en móvil */
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 1100;
+    background-color: #007acc;
+    color: #fff;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+}
 
+/* En móviles */
+@media (max-width: 768px) {
+    .sidebar {
+        transform: translateX(-110%);
+        transition: transform 0.3s ease-in-out;
+    }
+
+        .sidebar.show {
+            transform: translateX(0);
+        }
+
+    #toggleSidebarBtn {
+        display: block;
+    }
+}
 /* 
    Top-bar Menu de arriba */
 .top-bar {
@@ -425,14 +453,7 @@
             background-color: #005fa3;
         }
 
-/* 
-   Main content
-   */
-.main-content {
-    padding-top: var(--topbar-height);
-    margin-left: var(--sidebar-width);
-    transition: margin-left 0.3s ease;
-}
+
 #cortes-no-ubicados {
     position: fixed;
     top: var(--topbar-height);
@@ -500,19 +521,8 @@
         font-size: 0.9rem;
         color: #333;
     }
-/* 
-   Responsive (móvil)
-   */
-@media (max-width: 768px) {
-    .top-bar {
-        left: 0;
-        width: 100%;
-    }
 
-    .main-content {
-        margin-left: 0;
-    }
-}
+
 .panel-reporte {
     position: fixed;
     top: var(--topbar-height);
