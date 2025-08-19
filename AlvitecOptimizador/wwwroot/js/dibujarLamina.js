@@ -1,153 +1,100 @@
-﻿
+﻿window.dibujarLamina = function (canvasId, anchoLamina, altoLamina, ubicaciones) {
+    function norm(n) { return Math.round(Number(n || 0) * 100) / 100; }
 
-// function dibujarLamina canvas lamina optimizada 
-window.dibujarLamina = function (canvasId, anchoLamina, altoLamina, ubicaciones) {
-    // mapas globales para firmas y conteos
-    window.__dibujosUnicos = window.__dibujosUnicos || new Map();
+    function normCorte(c) {
+        return {
+            x: norm(c.X ?? c.x),
+            y: norm(c.Y ?? c.y),
+            w: norm(c.CorteOriginal?.Ancho ?? c.Ancho ?? c.w),
+            h: norm(c.CorteOriginal?.Alto ?? c.Alto ?? c.h)
+        };
+    }
+
+    const ubicNorm = (ubicaciones || []).map(normCorte)
+        .sort((a, b) => a.x - b.x || a.y - b.y || a.w - b.w || a.h - b.h);
+
     window.__dibujosUnicosCounts = window.__dibujosUnicosCounts || new Map();
 
+    const firma = `${norm(anchoLamina)}x${norm(altoLamina)}|` +
+        ubicNorm.map(c => `${c.x},${c.y},${c.w},${c.h}`).join(';');
+
+    const prevCount = window.__dibujosUnicosCounts.get(firma) || 0;
+    window.__dibujosUnicosCounts.set(firma, prevCount + 1);
+
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return; // por si no existe
-    const contenedor = canvas.parentElement;
+    if (!canvas) return;
+    const contenedor = canvas.parentElement.parentElement;
+    contenedor.dataset.signature = firma;
+    contenedor.dataset.ancho = anchoLamina;
+    contenedor.dataset.alto = altoLamina;
+    contenedor.dataset.ubicaciones = JSON.stringify(ubicaciones || []);
+
+    const filaReporte = document.querySelector(`tr[data-canvasid="${contenedor.dataset.canvasid}"]`);
+    const cantidadGlobal = filaReporte ? parseInt(filaReporte.querySelector("td:nth-child(2)").textContent, 10) || 1 : 1;
+    contenedor.dataset.cantidad = cantidadGlobal;
+
     const ctx = canvas.getContext("2d");
+    const factorEscala = 385 / Number(anchoLamina);
+    const marginTop = 190;
 
-    // --- crear firma normalizada ---
-    function normalizarUbicaciones(ubicaciones) {
-        if (!Array.isArray(ubicaciones)) return [];
-        const arr = ubicaciones.map(u => {
-            const x = Number(u.X) || 0;
-            const y = Number(u.Y) || 0;
-            const w = Number((u.CorteOriginal && u.CorteOriginal.Ancho) || u.Ancho || 0);
-            const h = Number((u.CorteOriginal && u.CorteOriginal.Alto) || u.Alto || 0);
-            return { x, y, w, h };
-        });
-        arr.sort((a, b) => {
-            if (a.x !== b.x) return a.x - b.x;
-            if (a.y !== b.y) return a.y - b.y;
-            if (a.w !== b.w) return a.w - b.w;
-            return a.h - b.h;
-        });
-        return arr;
-    }
-
-    const ubicNorm = normalizarUbicaciones(ubicaciones);
-    const signature = `${anchoLamina}x${altoLamina}|` + JSON.stringify(ubicNorm);
-
-    // si ya existe una firma igual, aumentar contador y eliminar el duplicado del DOM
-    if (window.__dibujosUnicos.has(signature)) {
-        try {
-            // aumentar contador (si antes no existía, asumir 1)
-            const prev = window.__dibujosUnicosCounts.get(signature) || 1;
-            window.__dibujosUnicosCounts.set(signature, prev + 1);
-
-            // eliminar/limpiar este contenedor del DOM (igual que antes)
-            if (canvas.hasAttribute && canvas.hasAttribute('id')) canvas.removeAttribute('id');
-
-            try { canvas.width = 0; } catch (e) { /* ignore */ }
-            try { canvas.height = 0; } catch (e) { /* ignore */ }
-            if (canvas.hasAttribute && canvas.hasAttribute('width')) canvas.removeAttribute('width');
-            if (canvas.hasAttribute && canvas.hasAttribute('height')) canvas.removeAttribute('height');
-            if (canvas.style) { canvas.style.width = ''; canvas.style.height = ''; canvas.style.transform = ''; }
-
-            if (contenedor) {
-                if (contenedor.hasAttribute && contenedor.hasAttribute('id')) contenedor.removeAttribute('id');
-                if (contenedor.hasAttribute && contenedor.hasAttribute('data-ancho')) contenedor.removeAttribute('data-ancho');
-                if (contenedor.hasAttribute && contenedor.hasAttribute('data-alto')) contenedor.removeAttribute('data-alto');
-                if (contenedor.hasAttribute && contenedor.hasAttribute('data-ubicaciones')) contenedor.removeAttribute('data-ubicaciones');
-            }
-
-            if (contenedor && contenedor.parentNode) {
-                contenedor.parentNode.removeChild(contenedor);
-            } else if (contenedor && typeof contenedor.remove === 'function') {
-                contenedor.remove();
-            } else if (canvas && canvas.parentNode) {
-                canvas.parentNode.removeChild(canvas);
-            }
-
-            console.debug(`Contenedor duplicado eliminado y atributos limpiados (firma: ${signature}).`);
-        } catch (err) {
-            console.error('Error limpiando/eliminando duplicado:', err);
-        }
-        // salir sin dibujar
-        return;
-    }
-
-    // marcar esta firma como dibujada y establecer contador inicial si no existía
-    window.__dibujosUnicos.set(signature, canvasId);
-    if (!window.__dibujosUnicosCounts.has(signature)) {
-        window.__dibujosUnicosCounts.set(signature, 1);
-    }
-
-    // guardar la firma en el contenedor para referencia en el reporte
-    if (contenedor) {
-        try {
-            contenedor.dataset.signature = signature;
-            // asegúrate de que los dataset originales sigan existiendo
-            contenedor.dataset.ancho = anchoLamina;
-            contenedor.dataset.alto = altoLamina;
-            contenedor.dataset.ubicaciones = JSON.stringify(ubicaciones || []);
-            // opcional: canvas id
-            contenedor.dataset.canvasid = canvasId;
-        } catch (e) {
-            // algunos navegadores/entornos pueden fallar con dataset en ciertos nodos, ignorar
-        }
-    }
-
-    // === resto del dibujo tal como lo tenías ===
-    const anchoVisualFijo = 385;
-    const factorEscala = anchoVisualFijo / anchoLamina;
     canvas.width = anchoLamina;
-    canvas.height = altoLamina;
+    canvas.height = altoLamina + marginTop;
     canvas.style.transformOrigin = "top left";
     canvas.style.transform = `scale(${factorEscala})`;
-    if (contenedor && contenedor.style) contenedor.style.height = `${altoLamina * factorEscala + 20}px`;
+
+    if (contenedor?.style) {
+        contenedor.style.height = `${(altoLamina + marginTop) * factorEscala + 20}px`;
+        contenedor.style.overflow = "visible";
+    }
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#eee";
+
+    // PINTAR FONDO BLANCO
+    ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Header con medidas y cantidad
+    ctx.font = `${24 / factorEscala}px Arial`;
+    ctx.fillStyle = "#000";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${anchoLamina}×${altoLamina} (Cantidad: ${cantidadGlobal})`, anchoLamina / 2, marginTop / 2);
+
+    ctx.save();
+    ctx.translate(0, marginTop);
     ctx.lineWidth = 4 / factorEscala;
     ctx.strokeStyle = "#000";
     ctx.strokeRect(0, 0, anchoLamina, altoLamina);
-    ctx.font = `${20 / factorEscala}px Arial`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const colorMap = new Map();
 
-    function obtenerColorPastel(ancho, alto) {
-        const clave = `${ancho}x${alto}`;
-        if (!colorMap.has(clave)) {
+    const colorMap = new Map();
+    function colorPastel(w, h) {
+        const k = `${w}x${h}`;
+        if (!colorMap.has(k)) {
             const hue = Math.floor(Math.random() * 360);
-            const color = `hsl(${hue}, 70%, 85%)`;
-            colorMap.set(clave, color);
+            colorMap.set(k, `hsl(${hue},70%,85%)`);
         }
-        return colorMap.get(clave);
+        return colorMap.get(k);
     }
 
-    (ubicaciones || []).forEach((corte) => {
-        const x = corte.X;
-        const y = corte.Y;
-        const ancho = corte.CorteOriginal ? corte.CorteOriginal.Ancho : corte.Ancho;
-        const alto = corte.CorteOriginal ? corte.CorteOriginal.Alto : corte.Alto;
-        const baseColor = obtenerColorPastel(ancho, alto);
-        ctx.fillStyle = baseColor;
-        ctx.fillRect(x, y, ancho, alto);
+    ubicNorm.forEach(c => {
+        ctx.fillStyle = colorPastel(c.w, c.h);
+        ctx.fillRect(c.x, c.y, c.w, c.h);
         ctx.lineWidth = 2 / factorEscala;
         ctx.strokeStyle = "#000";
-        ctx.strokeRect(x, y, ancho, alto);
-        const centerX = x + ancho / 2;
-        const centerY = y + alto / 2;
-        const texto = `${ancho}x${alto}`;
+        ctx.strokeRect(c.x, c.y, c.w, c.h);
+
         ctx.save();
-        ctx.translate(centerX, centerY);
-        if (alto > ancho) { ctx.rotate(-Math.PI / 2); }
+        ctx.translate(c.x + c.w / 2, c.y + c.h / 2);
+        if (c.h > c.w) ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = "#000";
-        ctx.fillText(texto, 0, 0);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${c.w}×${c.h}`, 0, 0);
         ctx.restore();
     });
 
-    // actualizar reporte (los eliminados ya no aparecerán, pero contamos con los contadores globales)
-    mostrarReporteDesperdicio();
+    ctx.restore();
 };
-
 // reporte mejorado que muestra agrupamientos
 window.mostrarReporteDesperdicio = function () {
     const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
@@ -184,11 +131,10 @@ window.mostrarReporteDesperdicio = function () {
         rows.push({
             id: div.dataset.canvasid || '(sin id)',
             ancho, alto,
-            areaLamina, areaUsadaPorUna, desperdicioPorUna, pctUso, pctDesperdicio: pctDesperdicio, cantidad
+            areaLamina, areaUsadaPorUna, desperdicioPorUna, pctUso, pctDesperdicio, cantidad
         });
     });
 
-    const uniqueLaminas = rows.length; // filas mostradas
     const pctTotalUso = totalArea > 0 ? totalUsada / totalArea * 100 : 0;
     const pctTotalDesperdicio = totalArea > 0 ? totalDesperdicio / totalArea * 100 : 0;
 
@@ -203,7 +149,7 @@ window.mostrarReporteDesperdicio = function () {
     html += `<tbody>`;
 
     rows.forEach(r => {
-        html += `<tr>`;
+        html += `<tr data-canvasid="${r.id}" style="cursor:pointer;" onclick="window.irALamina('${r.id}')">`;
         html += `<td>${r.id} (${r.ancho}×${r.alto})</td>`;
         html += `<td style="text-align:center;">${r.cantidad}</td>`;
         html += `<td style="text-align:right;">${r.pctUso.toFixed(1)}%</td>`;
@@ -215,4 +161,33 @@ window.mostrarReporteDesperdicio = function () {
 
     const cont = document.getElementById('contenidoReporte');
     if (cont) cont.innerHTML = html;
+};
+
+// función para desplazarse o enfocarse en la lámina correspondiente
+// función irALamina compatible con paginación
+window.irALamina = async function (canvasId) {
+    const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
+    const divObjetivo = contenedores.find(d => d.dataset.canvasid === canvasId);
+    if (!divObjetivo) return;
+
+    // calcular la página
+    const index = contenedores.indexOf(divObjetivo);
+    const itemsPorPagina = window.__itemsPorPagina || 10;
+    const paginaLamina = index >= 0 ? Math.floor(index / itemsPorPagina) : 0;
+
+    // cambiar la página si es necesario
+    if (window.__paginaActual !== paginaLamina && typeof window.actualizarVista === 'function') {
+        window.__paginaActual = paginaLamina;
+        await window.actualizarVista();
+    }
+
+    // mostrar y hacer scroll
+    divObjetivo.style.display = 'block';
+    const canvas = divObjetivo.querySelector('canvas');
+    if (canvas) {
+        canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        canvas.style.transition = 'box-shadow 0.5s';
+        canvas.style.boxShadow = '0 0 20px 5px red';
+        setTimeout(() => { canvas.style.boxShadow = ''; }, 1500);
+    }
 };

@@ -1,4 +1,8 @@
 ﻿function inicializarPaginacionLaminas(itemsPorPagina = 10) {
+    window.__itemsPorPagina = itemsPorPagina;
+    window.__paginaActual = 0;
+    window.actualizarVista = null;
+
     function normalizarUbicaciones(ubicaciones) {
         if (!Array.isArray(ubicaciones)) return [];
         const arr = ubicaciones.map(u => {
@@ -8,16 +12,11 @@
             const h = Number((u.CorteOriginal && u.CorteOriginal.Alto) || u.Alto || 0);
             return { x, y, w, h };
         });
-        arr.sort((a, b) => {
-            if (a.x !== b.x) return a.x - b.x;
-            if (a.y !== b.y) return a.y - b.y;
-            if (a.w !== b.w) return a.w - b.w;
-            return a.h - b.h;
-        });
+        arr.sort((a, b) => a.x - b.x || a.y - b.y || a.w - b.w || a.h - b.h);
         return arr;
     }
 
-    // 1) Obtener todos los contenedores inicialmente y agrupar por signature
+    // 1) Obtener todos los contenedores y agrupar por signature
     const contenedoresIniciales = Array.from(document.querySelectorAll('.lamina-canvas-container'));
     const grupos = new Map();
 
@@ -38,13 +37,13 @@
         grupos.get(signature).push(div);
     });
 
-    // 2) Mantener sólo la primera lámina de cada grupo, anotar cantidad y eliminar las demás del DOM
+    // 2) Mantener sólo la primera lámina de cada grupo, actualizar cantidad y eliminar duplicados
     grupos.forEach((lista, signature) => {
         const cantidad = lista.length;
         const primera = lista[0];
         try {
-            primera.dataset.cantidad = `${cantidad}`;      // <--- aquí guardamos la cantidad
-            primera.dataset.signature = signature;         // aseguramos signature en el representante
+            primera.dataset.cantidad = `${cantidad}`;
+            primera.dataset.signature = signature;
         } catch (e) { /* ignore */ }
 
         for (let i = 1; i < lista.length; i++) {
@@ -58,22 +57,19 @@
         }
     });
 
-    // 3) Reconstruir la lista de contenedores reales (únicos) que sí vamos a paginar
+    // 3) Reconstruir la lista de contenedores reales
     let contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
 
-    // 4) variables de paginación
-    let paginaActual = 0;
-    const totalPaginas = Math.max(1, Math.ceil(contenedores.length / itemsPorPagina));
-
-    // obtener elementos del DOM (botones y spans)
+    // 4) Botones y spans de paginación
     const btnFirst = document.getElementById('btn-first');
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
     const btnLast = document.getElementById('btn-last');
     const spanPaginaActual = document.getElementById('pagina-actual');
     const spanPaginaTotal = document.getElementById('pagina-total');
+    const totalPaginas = Math.max(1, Math.ceil(contenedores.length / itemsPorPagina));
 
-    // overlay (si no existe, crear)
+    // overlay
     let overlay = document.getElementById('overlay-cargando-laminas');
     if (!overlay) {
         overlay = document.createElement("div");
@@ -90,31 +86,28 @@
         document.body.appendChild(overlay);
     }
 
-    // Actualizar reporte después de agrupar (así el reporte usa data-cantidad)
+    // actualizar reporte después de agrupar
     if (typeof window.mostrarReporteDesperdicio === 'function') {
         try { window.mostrarReporteDesperdicio(); } catch (e) { console.warn('mostrarReporteDesperdicio falló:', e); }
     }
 
+    // función principal de actualización de vista
     async function actualizarVista() {
+        window.__paginaActual = window.__paginaActual || 0;
         overlay.style.display = "flex";
 
-        // recalc contenedores por si algo cambió en el DOM
         contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
-
-        const inicio = paginaActual * itemsPorPagina;
+        const inicio = window.__paginaActual * itemsPorPagina;
         const fin = inicio + itemsPorPagina;
 
         // ocultar todo
-        contenedores.forEach((div) => {
-            div.style.display = 'none';
-        });
+        contenedores.forEach(div => div.style.display = 'none');
 
-        // mostrar sólo los representantes de esta página
+        // mostrar solo los de la página actual
         const visibles = contenedores.slice(inicio, fin);
 
         for (const div of visibles) {
             div.style.display = 'block';
-
             if (!div.dataset.dibujado) {
                 const ancho = parseFloat(div.dataset.ancho);
                 const alto = parseFloat(div.dataset.alto);
@@ -122,39 +115,39 @@
                 const canvasId = div.dataset.canvasid;
 
                 await new Promise(requestAnimationFrame);
-                try {
-                    await window.dibujarLamina(canvasId, ancho, alto, ubicaciones);
-                } catch (e) {
-                    // dibujarLamina puede ser sync; ignorar error de await
-                    try { window.dibujarLamina(canvasId, ancho, alto, ubicaciones); } catch (err) { console.error(err); }
-                }
+                try { await window.dibujarLamina(canvasId, ancho, alto, ubicaciones); }
+                catch (e) { try { window.dibujarLamina(canvasId, ancho, alto, ubicaciones); } catch (err) { console.error(err); } }
+
                 div.dataset.dibujado = "true";
             }
         }
 
-        // indicadores
-        if (spanPaginaActual) spanPaginaActual.textContent = (paginaActual + 1).toString();
+        // actualizar indicadores
+        if (spanPaginaActual) spanPaginaActual.textContent = (window.__paginaActual + 1).toString();
         if (spanPaginaTotal) spanPaginaTotal.textContent = totalPaginas.toString();
 
-        if (btnPrev) btnPrev.disabled = paginaActual === 0;
-        if (btnFirst) btnFirst.disabled = paginaActual === 0;
-        if (btnNext) btnNext.disabled = paginaActual >= totalPaginas - 1;
-        if (btnLast) btnLast.disabled = paginaActual >= totalPaginas - 1;
+        if (btnPrev) btnPrev.disabled = window.__paginaActual === 0;
+        if (btnFirst) btnFirst.disabled = window.__paginaActual === 0;
+        if (btnNext) btnNext.disabled = window.__paginaActual >= totalPaginas - 1;
+        if (btnLast) btnLast.disabled = window.__paginaActual >= totalPaginas - 1;
 
         overlay.style.display = "none";
     }
 
-    if (btnPrev) btnPrev.addEventListener('click', () => { if (paginaActual > 0) { paginaActual--; actualizarVista(); } });
-    if (btnNext) btnNext.addEventListener('click', () => { if (paginaActual < totalPaginas - 1) { paginaActual++; actualizarVista(); } });
-    if (btnFirst) btnFirst.addEventListener('click', () => { if (paginaActual > 0) { paginaActual = 0; actualizarVista(); } });
-    if (btnLast) btnLast.addEventListener('click', () => { if (paginaActual < totalPaginas - 1) { paginaActual = totalPaginas - 1; actualizarVista(); } });
+    // Exponer actualizarVista globalmente para irALamina
+    window.actualizarVista = actualizarVista;
 
-    // Primera carga
+    // botones
+    if (btnPrev) btnPrev.addEventListener('click', () => { if (window.__paginaActual > 0) { window.__paginaActual--; actualizarVista(); } });
+    if (btnNext) btnNext.addEventListener('click', () => { if (window.__paginaActual < totalPaginas - 1) { window.__paginaActual++; actualizarVista(); } });
+    if (btnFirst) btnFirst.addEventListener('click', () => { if (window.__paginaActual > 0) { window.__paginaActual = 0; actualizarVista(); } });
+    if (btnLast) btnLast.addEventListener('click', () => { if (window.__paginaActual < totalPaginas - 1) { window.__paginaActual = totalPaginas - 1; actualizarVista(); } });
+
+    // primera carga
     actualizarVista();
 }
 
 window.inicializarPaginacionLaminas = inicializarPaginacionLaminas;
-
 
 window.PaginacionProyectos = (function () {
     let _paginaActual = 1;

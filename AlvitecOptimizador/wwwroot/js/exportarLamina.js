@@ -52,9 +52,9 @@ async function exportarPDF() {
             cont.dataset.dibujado = "true";
         }
 
-        const titulo = cont.querySelector("h4")?.textContent || "Sin título";
+        const titulo = cont.querySelector("h4")?.textContent || "";
         const canvas = cont.querySelector("canvas");
-        const dataURL = canvas.toDataURL("image/jpeg", 0); // Baja calidad
+        const dataURL = canvas.toDataURL("image/jpeg", 0.8); // Baja calidad
 
         if (!isFirstPage) pdf.addPage();
         isFirstPage = false;
@@ -67,16 +67,15 @@ async function exportarPDF() {
         const xCenter = (pageWidth - pdfWidth) / 2;
         pdf.addImage(dataURL, "JPEG", xCenter, 30, pdfWidth, pdfHeight);
 
-        // Liberar memoria
-        canvas.width = canvas.width; // Limpia el canvas
-        delete cont.dataset.dibujado;
+        // NO limpiar el canvas ni borrar el dataset
+        // canvas.width = canvas.width;
+        // delete cont.dataset.dibujado;
 
         procesados++;
         const porcentaje = Math.round(((i + 1) / contenedores.length) * 100);
         progresoInterno.style.width = porcentaje + "%";
         progresoTexto.textContent = porcentaje + "%";
 
-        // Procesar por lotes
         if (procesados % batchSize === 0) {
             await new Promise(resolve => setTimeout(resolve, 0));
         }

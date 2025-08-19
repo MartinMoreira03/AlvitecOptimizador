@@ -68,7 +68,7 @@ namespace AlvitecOptimizador.Pages
             try
             {
                 Proyectos = _context.Proyecto
-                .Include(p => p.colLaminas)             
+                .AsNoTracking()
                 .AsSplitQuery()
                 .ToList();
             }

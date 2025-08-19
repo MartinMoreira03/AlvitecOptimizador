@@ -260,32 +260,59 @@
         }
 
         <div id="paginador">
-            @if (Model.UbicacionesCorte != null && Model.UbicacionesCorte.Any()
-                        && Model.LaminasOptimizadas != null && Model.LaminasOptimizadas.Any())
-            {
+            @{
                 var laminas = Model.LaminasOptimizadas;
                 var ubicaciones = Model.UbicacionesCorte;
+
+                // Diccionarios: firma -> lista de láminas y lista de cortes únicos
+                var firmas = new Dictionary<string, List<Lamina>>();
+                var firmasCortes = new Dictionary<string, List<UbicacionCorte>>();
 
                 foreach (var lamina in laminas)
                 {
                     var cortesEnEstaLamina = ubicaciones
                     .Where(u => u.CorteOriginal.Lamina != null && u.CorteOriginal.Lamina.TempId == lamina.TempId)
+                    .OrderBy(u => u.X).ThenBy(u => u.Y)
+                    .ThenBy(u => u.CorteOriginal.Ancho).ThenBy(u => u.CorteOriginal.Alto)
                     .ToList();
 
                     if (!cortesEnEstaLamina.Any())
                         continue;
 
-                    var canvasId = $"laminaCanvas_{lamina.TempId}";
-                    <div class="lamina-canvas-container"
-                         data-ancho="@lamina.Ancho"
-                         data-alto="@lamina.Alto"
-                         data-ubicaciones='@Html.Raw(JsonConvert.SerializeObject(cortesEnEstaLamina))'
-                         data-canvasid="@canvasId"
-                         style="display:none;">
-                        <div id="canvasContainer_@lamina.TempId">
-                            <canvas id="@canvasId"></canvas>
+                    // Generar firma basada en tamaño de lámina + coordenadas y tamaños de cortes
+                    var firma = $"{lamina.Ancho}x{lamina.Alto}|"
+                    + string.Join(";", cortesEnEstaLamina.Select(c => $"{c.X},{c.Y},{c.CorteOriginal.Ancho},{c.CorteOriginal.Alto}"));
+
+                    if (!firmas.ContainsKey(firma))
+                    {
+                        firmas[firma] = new List<Lamina>();
+                        firmasCortes[firma] = cortesEnEstaLamina; // guardar lista única de cortes
+                    }
+
+                    firmas[firma].Add(lamina);
+                }
+
+                // Generar los divs de cada lámina
+                foreach (var grupo in firmas)
+                {
+                    var firma = grupo.Key;
+                    var laminasConFirma = grupo.Value;
+                    var cortesDeFirma = firmasCortes[firma]; // reutilizamos la misma lista de cortes
+
+                    foreach (var lamina in laminasConFirma)
+                    {
+                        var canvasId = $"laminaCanvas_{lamina.TempId}";
+                        <div class="lamina-canvas-container"
+                             data-ancho="@lamina.Ancho"
+                             data-alto="@lamina.Alto"
+                             data-ubicaciones='@Html.Raw(JsonConvert.SerializeObject(cortesDeFirma))'
+                             data-canvasid="@canvasId"
+                             style="display:none;">
+                            <div id="canvasContainer_@lamina.TempId">
+                                <canvas id="@canvasId"></canvas>
+                            </div>
                         </div>
-                    </div>
+                    }
                 }
             }
         </div>

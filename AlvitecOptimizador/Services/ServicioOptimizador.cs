@@ -11,79 +11,124 @@ namespace AlvitecOptimizador.Services
     public class ServicioOptimizador
     {
         public List<UbicacionCorte> OptimizarCortesEnLaminas(
-       List<Lamina> laminas,
-       List<Corte> cortes,
-       bool permitirRotacion = true,
-       int toleranciaAlineacion = 0)
+     List<Lamina> laminas,
+     List<Corte> cortes,
+     bool permitirRotacion = true,
+     int toleranciaAlineacion = 0)
         {
             var resultado = new List<UbicacionCorte>();
 
-            // Agrupa cortes idénticos para acelerar y mejorar continuidad
+            // 🔹 Dar un TempId único a cada corte para evitar duplicación
+            foreach (var c in cortes)
+                c.TempId = Guid.NewGuid();
+
+            // Agrupar cortes idénticos para acelerar
             var pendientes = cortes
                 .GroupBy(c => new { c.Ancho, c.Alto })
                 .SelectMany(g => g.OrderByDescending(c => c.Ancho * c.Alto))
                 .ToList();
 
-            // Ordenar láminas de mayor a menor para mejor aprovechamiento
-            laminas = laminas.OrderByDescending(l => l.Ancho * l.Alto).ToList();
+            // Agrupar laminas por dimensiones
+            var laminasAgrupadas = laminas
+                .GroupBy(l => new { l.Ancho, l.Alto })
+                .ToDictionary(g => g.Key, g => new Queue<Lamina>(g));
 
-            foreach (var lamina in laminas)
+            while (pendientes.Any() && laminasAgrupadas.Any())
             {
-                if (lamina.Alto < lamina.Ancho)
-                    (lamina.Ancho, lamina.Alto) = (lamina.Alto, lamina.Ancho);
+                var simulaciones = new List<(Lamina Lamina, List<(Rectangle Rect, Corte Corte)> Placed, List<Corte> Remaining, int WasteArea, int LaminaArea)>();
 
-                var lineasV = new SortedSet<int> { 0, lamina.Ancho };
-                var lineasH = new SortedSet<int> { 0, lamina.Alto };
-                var freeRects = new List<Rectangle>
-      {
-          new Rectangle(0, 0, lamina.Ancho, lamina.Alto)
-      };
-
-                while (pendientes.Any())
+                foreach (var kv in laminasAgrupadas)
                 {
-                    var candidato = pendientes
-                        .SelectMany(corte =>
-                            ObtenerOrientaciones(corte, permitirRotacion)
-                            .SelectMany(ori => GenerarOpciones(fr: freeRects, corte, ori, toleranciaAlineacion)))
-                        .Where(o => o.Rect.Width > 0 && o.Rect.Height > 0)
-                        .Select(o => new
-                        {
-                            o.Corte,
-                            o.FreeRect,
-                            o.Rect,
-                            Puntaje = CalcularPuntaje(o)
-                        })
-                        .OrderBy(x => x.Puntaje)
-                        .FirstOrDefault();
+                    var lam = kv.Value.Peek(); // simulamos con cualquiera del grupo
 
-                    if (candidato == null) break;
-                    if (candidato.Rect.Right > lamina.Ancho || candidato.Rect.Bottom > lamina.Alto)
-                        break;
+                    int anchoLamina = lam.Ancho;
+                    int altoLamina = lam.Alto;
+                    if (altoLamina < anchoLamina) (anchoLamina, altoLamina) = (altoLamina, anchoLamina);
 
-                    resultado.Add(new UbicacionCorte(
-                        candidato.Rect.X,
-                        candidato.Rect.Y,
-                        new Corte
-                        {
-                            Id = candidato.Corte.Id,
-                            Ancho = candidato.Rect.Width,
-                            Alto = candidato.Rect.Height,
-                            LaminaId = lamina.Id,
-                            Lamina = lamina
-                        }));
+                    int lamArea = anchoLamina * altoLamina;
+                    var freeRects = new List<Rectangle> { new Rectangle(0, 0, anchoLamina, altoLamina) };
+                    var lineasV = new SortedSet<int> { 0, anchoLamina };
+                    var lineasH = new SortedSet<int> { 0, altoLamina };
 
-                    var dividido = DividirRectangulosLibres(
-                        freeRects,
-                        candidato.Rect,
-                        lineasV,
-                        lineasH,
-                        toleranciaAlineacion);
-                    freeRects = FusionarYLimpiar(dividido);
+                    var pendientesSim = pendientes.ToList();
+                    var placed = new List<(Rectangle Rect, Corte Corte)>();
 
-                    pendientes.Remove(candidato.Corte);
+                    while (pendientesSim.Any())
+                    {
+                        var candidato = pendientesSim
+                            .SelectMany(corte =>
+                                ObtenerOrientaciones(corte, permitirRotacion)
+                                .SelectMany(ori => GenerarOpciones(freeRects, corte, ori, toleranciaAlineacion)))
+                            .Where(o => o.Rect.Width > 0 && o.Rect.Height > 0)
+                            .Select(o => new
+                            {
+                                o.Corte,
+                                o.FreeRect,
+                                o.Rect,
+                                Puntaje = CalcularPuntaje(o)
+                            })
+                            .OrderBy(x => x.Puntaje)
+                            .FirstOrDefault();
+
+                        if (candidato == null) break;
+                        if (candidato.Rect.Right > anchoLamina || candidato.Rect.Bottom > altoLamina) break;
+
+                        placed.Add((candidato.Rect, candidato.Corte));
+
+                        var dividido = DividirRectangulosLibres(
+                            freeRects,
+                            candidato.Rect,
+                            lineasV,
+                            lineasH,
+                            toleranciaAlineacion);
+                        freeRects = FusionarYLimpiar(dividido);
+
+                        // 🔹 remover por TempId único
+                        var toRemove = pendientesSim.FirstOrDefault(p => p.TempId == candidato.Corte.TempId);
+                        if (toRemove != null) pendientesSim.Remove(toRemove);
+                    }
+
+                    int areaColocada = placed.Sum(p => p.Rect.Width * p.Rect.Height);
+                    int waste = lamArea - areaColocada;
+                    simulaciones.Add((lam, placed, pendientesSim, waste, lamArea));
                 }
 
-                if (!pendientes.Any()) break;
+                // Selección de la mejor simulación
+                var fitsAll = simulaciones.Where(s => s.Remaining.Count == 0).ToList();
+                var elegidoSim = fitsAll.Any()
+                    ? fitsAll.OrderBy(s => s.LaminaArea).First()
+                    : simulaciones
+                        .OrderByDescending(s => s.Placed.Count)
+                        .ThenBy(s => s.WasteArea)
+                        .ThenBy(s => s.LaminaArea)
+                        .First();
+
+                if (elegidoSim.Placed.Count == 0) break;
+
+                // 🔹 Usar una lamina real del grupo elegido
+                var keyUsado = new { elegidoSim.Lamina.Ancho, elegidoSim.Lamina.Alto };
+                var laminaUsada = laminasAgrupadas[keyUsado].Dequeue();
+
+                foreach (var up in elegidoSim.Placed)
+                {
+                    resultado.Add(new UbicacionCorte(
+                        up.Rect.X,
+                        up.Rect.Y,
+                        new Corte
+                        {
+                            Id = up.Corte.Id,
+                            TempId = up.Corte.TempId,
+                            Ancho = up.Rect.Width,
+                            Alto = up.Rect.Height,
+                            LaminaId = laminaUsada.Id,
+                            Lamina = laminaUsada
+                        }));
+                }
+
+                pendientes = elegidoSim.Remaining;
+
+                if (!laminasAgrupadas[keyUsado].Any())
+                    laminasAgrupadas.Remove(keyUsado);
             }
 
             MostrarDesperdicioTotal(laminas, resultado);
