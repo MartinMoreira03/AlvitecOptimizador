@@ -232,8 +232,12 @@ async function exportarImagenes() {
         }
 
         const orig = contenedor.querySelector("canvas");
+        const titulo = contenedor.querySelector("h4")?.textContent || "";
+        const cantidad = contenedor.dataset.cantidad || "1"; // si guardas cantidad en dataset
+        const dimensiones = `${orig.width}×${orig.height}`;
+
         const scale = 0.75;
-        const textHeight = 25;
+        const textHeight = 55; // más espacio para 2 líneas
         const wScaled = Math.round(orig.width * scale);
         const hScaled = Math.round(orig.height * scale);
 
@@ -245,11 +249,12 @@ async function exportarImagenes() {
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, temp.width, temp.height);
 
-        const text = `${orig.width}×${orig.height}`;
         ctx.fillStyle = '#000';
-        ctx.font = 'bold 14px sans-serif';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, 5, textHeight / 2);
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(titulo, temp.width / 2, 20);
+        ctx.font = '14px sans-serif';
+        ctx.fillText(`${dimensiones} | Cantidad: ${cantidad}`, temp.width / 2, 40);
 
         ctx.drawImage(orig, 0, textHeight, wScaled, hScaled);
 
@@ -258,7 +263,7 @@ async function exportarImagenes() {
         zip.file(`imagen_${idx + 1}.jpg`, blob);
 
         const imgURL = URL.createObjectURL(blob);
-        miniaturas.push({ text, url: imgURL });
+        miniaturas.push({ text: titulo, url: imgURL });
 
         // Liberar memoria
         ctx.clearRect(0, 0, temp.width, temp.height);
@@ -269,7 +274,6 @@ async function exportarImagenes() {
         progresoInterno.style.width = `${pct}%`;
         progresoTexto.textContent = `${pct}%`;
 
-        // Pausa por lotes
         if (procesados % batchSize === 0) {
             await new Promise(resolve => setTimeout(resolve, 0));
         }
@@ -277,7 +281,7 @@ async function exportarImagenes() {
 
     overlay.remove();
 
-    // Mostrar modal con miniaturas y paginación
+    // Mostrar modal con miniaturas
     let modal = document.getElementById("modalImagenes");
     if (!modal) {
         modal = document.createElement("div");
@@ -304,7 +308,7 @@ async function exportarImagenes() {
         `;
         document.body.appendChild(modal);
         document.getElementById('btnCerrarModal').onclick = () => {
-            miniaturas.forEach(m => URL.revokeObjectURL(m.url)); // liberar URLs
+            miniaturas.forEach(m => URL.revokeObjectURL(m.url));
             modal.remove();
         };
     }

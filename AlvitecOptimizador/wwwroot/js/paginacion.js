@@ -235,17 +235,30 @@ window.PaginacionProyectos = (function () {
 
         // Ordenar
         const filasFiltradas = filas.filter(fila => fila.dataset.visible === "true");
-        if (orden === "nombre") {
+
+        if (orden === "nombre-asc") {
             filasFiltradas.sort((a, b) => {
                 const n1 = a.getElementsByTagName('td')[0].textContent.toLowerCase();
                 const n2 = b.getElementsByTagName('td')[0].textContent.toLowerCase();
-                return n1.localeCompare(n2);
+                return n1.localeCompare(n2); // A-Z
             });
-        } else if (orden === "fecha") {
+        } else if (orden === "nombre-desc") {
+            filasFiltradas.sort((a, b) => {
+                const n1 = a.getElementsByTagName('td')[0].textContent.toLowerCase();
+                const n2 = b.getElementsByTagName('td')[0].textContent.toLowerCase();
+                return n2.localeCompare(n1); // Z-A
+            });
+        } else if (orden === "fecha-asc") {
             filasFiltradas.sort((a, b) => {
                 const f1 = a.getElementsByTagName('td')[1].textContent;
                 const f2 = b.getElementsByTagName('td')[1].textContent;
-                return f2.localeCompare(f1); // Descendente (más reciente primero)
+                return f1.localeCompare(f2); // Más antiguo primero
+            });
+        } else if (orden === "fecha-desc") {
+            filasFiltradas.sort((a, b) => {
+                const f1 = a.getElementsByTagName('td')[1].textContent;
+                const f2 = b.getElementsByTagName('td')[1].textContent;
+                return f2.localeCompare(f1); // Más reciente primero
             });
         }
 

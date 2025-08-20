@@ -29,8 +29,12 @@
     contenedor.dataset.alto = altoLamina;
     contenedor.dataset.ubicaciones = JSON.stringify(ubicaciones || []);
 
-    const filaReporte = document.querySelector(`tr[data-canvasid="${contenedor.dataset.canvasid}"]`);
-    const cantidadGlobal = filaReporte ? parseInt(filaReporte.querySelector("td:nth-child(2)").textContent, 10) || 1 : 1;
+    // 🔹 ahora usamos el índice en vez de canvasid
+    const index = Array.from(document.querySelectorAll('.lamina-canvas-container')).indexOf(contenedor);
+    const filaReporte = document.querySelector(`tr[data-index="${index}"]`);
+    const cantidadGlobal = filaReporte
+        ? parseInt(filaReporte.querySelector("td:nth-child(2)").textContent, 10) || 1
+        : 1;
     contenedor.dataset.cantidad = cantidadGlobal;
 
     const ctx = canvas.getContext("2d");
@@ -95,7 +99,6 @@
 
     ctx.restore();
 };
-// reporte mejorado que muestra agrupamientos
 window.mostrarReporteDesperdicio = function () {
     const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
     let totalArea = 0;
@@ -104,7 +107,7 @@ window.mostrarReporteDesperdicio = function () {
     let totalOriginalLaminas = 0;
     const rows = [];
 
-    contenedores.forEach(div => {
+    contenedores.forEach((div, index) => {
         const ancho = +div.dataset.ancho || 0;
         const alto = +div.dataset.alto || 0;
         let ubicaciones = [];
@@ -129,7 +132,7 @@ window.mostrarReporteDesperdicio = function () {
         totalOriginalLaminas += cantidad;
 
         rows.push({
-            id: div.dataset.canvasid || '(sin id)',
+            index,
             ancho, alto,
             areaLamina, areaUsadaPorUna, desperdicioPorUna, pctUso, pctDesperdicio, cantidad
         });
@@ -149,8 +152,8 @@ window.mostrarReporteDesperdicio = function () {
     html += `<tbody>`;
 
     rows.forEach(r => {
-        html += `<tr data-canvasid="${r.id}" style="cursor:pointer;" onclick="window.irALamina('${r.id}')">`;
-        html += `<td>${r.id} (${r.ancho}×${r.alto})</td>`;
+        html += `<tr data-index="${r.index}" style="cursor:pointer;" onclick="window.irALamina(${r.index})">`;
+        html += `<td>Lámina ${r.index + 1} (${r.ancho}×${r.alto})</td>`;
         html += `<td style="text-align:center;">${r.cantidad}</td>`;
         html += `<td style="text-align:right;">${r.pctUso.toFixed(1)}%</td>`;
         html += `<td style="text-align:right;">${r.pctDesperdicio.toFixed(1)}%</td>`;
@@ -164,14 +167,13 @@ window.mostrarReporteDesperdicio = function () {
 };
 
 // función para desplazarse o enfocarse en la lámina correspondiente
-// función irALamina compatible con paginación
-window.irALamina = async function (canvasId) {
+// ahora usa índice en lugar de id
+window.irALamina = async function (index) {
     const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
-    const divObjetivo = contenedores.find(d => d.dataset.canvasid === canvasId);
+    const divObjetivo = contenedores[index];
     if (!divObjetivo) return;
 
     // calcular la página
-    const index = contenedores.indexOf(divObjetivo);
     const itemsPorPagina = window.__itemsPorPagina || 10;
     const paginaLamina = index >= 0 ? Math.floor(index / itemsPorPagina) : 0;
 

@@ -62,9 +62,11 @@
                 <input type="date" id="filtroFecha" onchange="PaginacionProyectos.filtrar()" />
 
                 <select id="ordenarPor" onchange="PaginacionProyectos.filtrar()">
-                    <option value="">Ordenar por...</option>
-                    <option value="nombre">Nombre (A-Z)</option>
-                    <option value="fecha">Fecha (más reciente primero)</option>
+                    <option value="">Default</option>
+                    <option value="nombre-asc">Nombre (A-Z)</option>
+                    <option value="nombre-desc">Nombre (Z-A)</option>
+                    <option value="fecha-asc">Fecha (ASC)</option>
+                    <option value="fecha-desc">Fecha (DESC)</option>
                 </select>
             </div>
 
@@ -110,6 +112,7 @@
     <div class="main-content">
         <div class="top-bar">
             <div class="top-bar-left">
+                <button id="toggleSidebarBtn" onclick="toggleSidebar()">☰</button>
                 <button onclick="mostrarFormulario()">Agregar Proyecto</button>
                 <button onclick="toggleVentana()">Ver Proyectos</button>
                 @if (Model.MostrarBotonModificar)
@@ -151,10 +154,10 @@
             </div>
         </div>
 
-        <button id="toggleSidebarBtn" onclick="toggleSidebar()">☰</button>
+       
 
         <div class="sidebar" id="sidebar">
-
+    
             <form asp-page-handler="ImportarArchivos" method="post" enctype="multipart/form-data">
 
                 <input type="file" id="archivo" name="archivo" accept=".xlsx,.pdf" required />
