@@ -483,84 +483,124 @@ namespace AlvitecOptimizador.Pages
         }
         public void imortarArchivoPdf(IFormFile archivo)
         {
-                var Cantidad = new List<string>();
-                var Descripcion = new List<string>();
-                var Tipologia = new List<string>();
-                var Medidas = new List<string>();
-                var CortesAncho = new List<int?>();
-                var CortesAlto = new List<int?>();
+            var Cantidad = new List<string>();
+            var Descripcion = new List<string>();
+            var Tipologia = new List<string>();
+            var Medidas = new List<string>();
+            var CortesAncho = new List<int?>();
+            var CortesAlto = new List<int?>();
 
-                using var ms = new MemoryStream();
-                archivo.CopyTo(ms);
-                ms.Position = 0;
-                using var doc = PdfDocument.Open(ms);
+            using var ms = new MemoryStream();
+            archivo.CopyTo(ms);
+            ms.Position = 0;
+            using var doc = PdfDocument.Open(ms);
 
-                foreach (var page in doc.GetPages())
+            foreach (var page in doc.GetPages())
+            {
+                var words = page.GetWords().ToList();
+                var headers = words
+                    .Where(w => new[] { "Cantidad", "Descripción", "Tipología", "Medidas" }
+                                .Contains(w.Text, StringComparer.OrdinalIgnoreCase))
+                    .OrderBy(w => w.BoundingBox.Left)
+                    .ToList();
+                if (headers.Count < 4)
+                    continue;
+
+                // Ordenar headers por su Left (por si vienen desordenados)
+                headers = headers.OrderBy(h => h.BoundingBox.Left).ToList();
+
+                // Calcular límites entre columnas: entre RIGHT de header[i] y LEFT de header[i+1]
+                var headerRights = headers.Select(h => h.BoundingBox.Right).ToArray();
+                var headerLefts = headers.Select(h => h.BoundingBox.Left).ToArray();
+                var limites = new List<double> { double.MinValue };
+                for (int i = 0; i < headerRights.Length - 1; i++)
                 {
-                    var words = page.GetWords().ToList();
-                    var headers = words
-                        .Where(w => new[] { "Cantidad", "Descripción", "Tipología", "Medidas" }
-                                    .Contains(w.Text, StringComparer.OrdinalIgnoreCase))
-                        .OrderBy(w => w.BoundingBox.Left)
-                        .ToList();
-                    if (headers.Count < 4)
-                        continue;
+                    limites.Add((headerRights[i] + headerLefts[i + 1]) / 2.0);
+                }
+                limites.Add(double.MaxValue);
 
+                // Calcular posición Y del header (usamos el primer header encontrado)
+                double yHeader = headers.First().BoundingBox.Bottom;
 
-                    var xs = headers.Select(h => h.BoundingBox.Left).ToArray();
-                    var limites = new List<double> { double.MinValue };
-                    for (int i = 1; i < xs.Length; i++)
-                        limites.Add((xs[i - 1] + xs[i]) / 2);
-                    limites.Add(double.MaxValue);
+                // Agrupar palabras que están por encima del header (contenido de la tabla)
+                // agrupamos por Bottom redondeado (fallback simple)
+                var filas = words
+                    .Where(w => w.BoundingBox.Bottom < yHeader - 1)
+                    .GroupBy(w => Math.Round(w.BoundingBox.Bottom, 0))
+                    .OrderByDescending(g => g.Key);
 
+                foreach (var fila in filas)
+                {
+                    var rowWords = fila.ToList();
+                    var textosCol = new string[4];
 
-                    double yHeader = headers.First().BoundingBox.Bottom;
-
-
-                    var filas = words
-                        .Where(w => w.BoundingBox.Bottom < yHeader - 1)
-                        .GroupBy(w => Math.Round(w.BoundingBox.Bottom, 0))
-                        .OrderByDescending(g => g.Key);
-
-                    // Fusionar por fila y columna
-                    foreach (var fila in filas)
+                    // Asignar palabras a columnas según dónde EMPIEZA la palabra (Left)
+                    for (int col = 0; col < 4; col++)
                     {
-                        var rowWords = fila.ToList();
-                        var textosCol = new string[4];
+                        var linea = rowWords
+                            .Where(w =>
+                            {
+                                var left = w.BoundingBox.Left;
+                                return left > limites[col] && left <= limites[col + 1];
+                            })
+                            .OrderBy(w => w.BoundingBox.Left)
+                            .Select(w => w.Text);
 
-                        for (int col = 0; col < 4; col++)
+                        textosCol[col] = string.Join(" ", linea).Trim();
+                    }
+
+                    // Si no detectó medida en la columna 4, buscar patrón "100x200" en toda la fila
+                    if (string.IsNullOrWhiteSpace(textosCol[3]))
+                    {
+                        var filaTexto = string.Join(" ", rowWords.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text));
+                        var match = System.Text.RegularExpressions.Regex.Match(filaTexto, @"\b\d+\s*[xX]\s*\d+\b");
+                        if (match.Success)
                         {
-                            var linea = rowWords
-                                .Where(w =>
-                                {
-                                    var centroX = (w.BoundingBox.Left + w.BoundingBox.Right) / 2;
-                                    return centroX > limites[col] && centroX <= limites[col + 1];
-                                })
-                                .OrderBy(w => w.BoundingBox.Left)
-                                .Select(w => w.Text);
+                            textosCol[3] = match.Value.Trim();
 
-                            textosCol[col] = string.Join(" ", linea);
+                            // eliminar la medida encontrada del texto de Tipología si está pegada
+                            if (!string.IsNullOrWhiteSpace(textosCol[2]))
+                            {
+                                textosCol[2] = System.Text.RegularExpressions.Regex.Replace(
+                                    textosCol[2],
+                                    System.Text.RegularExpressions.Regex.Escape(match.Value),
+                                    "",
+                                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                                ).Trim();
+                            }
                         }
+                    }
 
-                        Cantidad.Add(textosCol[0]);
-                        Descripcion.Add(textosCol[1]);
-                        Tipologia.Add(textosCol[2]);
-                        Medidas.Add(textosCol[3]);
-                        if (!string.IsNullOrWhiteSpace(textosCol[3]) && textosCol[3].Contains("x"))
+                    // Si aún no hay medida, intentar extraerla de la columna 3 (Tipología)
+                    if (string.IsNullOrWhiteSpace(textosCol[3]) && !string.IsNullOrWhiteSpace(textosCol[2]))
+                    {
+                        var posible = System.Text.RegularExpressions.Regex.Match(textosCol[2], @"\b\d+\s*[xX]\s*\d+\b");
+                        if (posible.Success)
                         {
-                            var partes = textosCol[3].ToLower().Split('x'); // Soporta "100X200" o "100x200"
-                            if (partes.Length == 2 &&
-                                int.TryParse(partes[0].Trim(), out int ancho) &&
-                                int.TryParse(partes[1].Trim(), out int alto))
-                            {
-                                CortesAncho.Add(ancho);
-                                CortesAlto.Add(alto);
-                            }
-                            else
-                            {
-                                CortesAncho.Add(null);
-                                CortesAlto.Add(null);
-                            }
+                            textosCol[3] = posible.Value.Trim();
+                            textosCol[2] = System.Text.RegularExpressions.Regex.Replace(
+                                textosCol[2],
+                                System.Text.RegularExpressions.Regex.Escape(posible.Value),
+                                "",
+                                System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                            ).Trim();
+                        }
+                    }
+
+                    // Guardar resultados (asegurar que no sean nulos)
+                    Cantidad.Add(textosCol[0] ?? "");
+                    Descripcion.Add(textosCol[1] ?? "");
+                    Tipologia.Add(textosCol[2] ?? "");
+                    Medidas.Add(textosCol[3] ?? "");
+
+                    // Parseo robusto de medidas con regex: extraer dos números alrededor de la 'x'
+                    if (!string.IsNullOrWhiteSpace(textosCol[3]))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(textosCol[3], @"\b(\d+)\s*[xX]\s*(\d+)\b");
+                        if (m.Success && int.TryParse(m.Groups[1].Value, out int ancho) && int.TryParse(m.Groups[2].Value, out int alto))
+                        {
+                            CortesAncho.Add(ancho);
+                            CortesAlto.Add(alto);
                         }
                         else
                         {
@@ -568,14 +608,19 @@ namespace AlvitecOptimizador.Pages
                             CortesAlto.Add(null);
                         }
                     }
+                    else
+                    {
+                        CortesAncho.Add(null);
+                        CortesAlto.Add(null);
+                    }
                 }
+            }
 
-
+            // Guardar en sesión (manteniendo lo anterior)
             var cantidadExistente = HttpContext.Session.GetObject<List<string>>("Form_CortesCantidad") ?? new List<string>();
-            cantidadExistente.AddRange(Cantidad); // Agregas los datos nuevos
+            cantidadExistente.AddRange(Cantidad);
             HttpContext.Session.SetObject("Form_CortesCantidad", cantidadExistente);
 
-            // Lo mismo para CortesAncho y CortesAlto:
             var anchoExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesAncho") ?? new List<int?>();
             anchoExistente.AddRange(CortesAncho);
             HttpContext.Session.SetObject("Form_CortesAncho", anchoExistente);
@@ -584,7 +629,6 @@ namespace AlvitecOptimizador.Pages
             altoExistente.AddRange(CortesAlto);
             HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
         }
-
         public void ImportarHojaExcel(IFormFile archivo)
         {
             var partesFormateadas = new List<string>();

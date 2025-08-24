@@ -326,57 +326,77 @@
 /* En móviles */
 @media (max-width: 768px) {
     .sidebar {
-        transform: translateX(-110%);
-        transition: transform 0.3s ease-in-out;
+        position: fixed; /* para que se superponga al contenido */
+        top: var(--topbar-height); /* arranca debajo del top-bar */
+        left: 0;
+        width: 100%; /* ocupa todo el ancho */
+        height: calc(100vh - var(--topbar-height)); /* se ajusta */
+        border-right: none;
+        border-top: 1px solid #ddd;
+        box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+        /* 👇 estado inicial oculto */
+        transform: translateX(-100%);
+       
     }
 
         .sidebar.show {
-            transform: translateX(0);
+            transform: translateX(0); /* visible */
         }
 
     #toggleSidebarBtn {
         display: block;
     }
 }
+
 /* 
    Top-bar Menu de arriba */
+/* ==========================
+   Top Bar Escritorio (PC)
+   ========================== */
 .top-bar {
     position: fixed;
     top: 0;
     left: var(--sidebar-width);
     width: calc(100% - var(--sidebar-width));
     height: var(--topbar-height);
-    background-color: #fff;
+    background-color: #fff; /* fondo claro */
     border-bottom: 1px solid #ddd;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 20px;
+    padding: 0 15px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.05);
     z-index: 1100;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
-.top-bar-left {
+.top-bar-left,
+.top-bar-right {
     display: flex;
+    align-items: center;
     gap: 8px;
 }
 
-.top-bar-right {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-}
+    .top-bar-left form {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
 
+/* ==========================
+   Botones (tu paleta)
+   ========================== */
 .top-bar button,
 .top-bar summary {
     padding: 6px 12px;
     font-size: 14px;
-    background-color: #007acc;
-    color: #fff;
     border: none;
     border-radius: 4px;
     cursor: pointer;
+    white-space: nowrap;
     transition: background-color 0.2s;
+    background-color: #007acc;
+    color: #fff;
 }
 
     .top-bar button:hover,
@@ -396,6 +416,7 @@
 
     .top-bar button.optimizar-button {
         background-color: #28a745;
+        color: #fff;
     }
 
         .top-bar button.optimizar-button:hover {
@@ -404,73 +425,72 @@
 
     .top-bar button.limpiar-button {
         background-color: #dc3545;
+        color: #fff;
     }
 
         .top-bar button.limpiar-button:hover {
             background-color: #c82333;
         }
 
-/* Detalles desplegables */
-.top-bar details {
-    position: relative;
-}
-
-    .top-bar details summary {
-        list-style: none;
-        user-select: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+/* ==========================
+   Responsivo (Móviles)
+   ========================== */
+@media (max-width: 768px) {
+    .top-bar {
+        left: 0; /* ocupa todo el ancho */
+        width: 100%;
+        height: auto; /* ya no fijo */
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px;
     }
 
-        .top-bar details summary::-webkit-details-marker {
-            display: none;
-        }
+    .top-bar-left,
+    .top-bar-right {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    .top-bar-right {
+        justify-content: space-around;
+    }
+
+    /* Ocultar solo el formulario largo */
+    .top-bar .top-bar-left form {
+        display: none;
+    }
+
+    .top-bar button,
+    .top-bar summary {
+        flex-grow: 1;
+        font-size: 16px;
+        width: auto;
+    }
 
     .top-bar details[open] > div {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        background: #fff;
-        border: 1px solid #ccc;
-        border-radius: 4px;
-        padding: 6px 10px;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        display: flex;
-        flex-direction: column;
-        z-index: 1200;
+        position: relative;
+        width: 100%;
+        margin-top: 10px;
+        box-shadow: none;
+        border: none;
+        padding: 0;
     }
 
     .top-bar details > div button {
-        width: 150px;
-        margin: 4px 0;
-        background-color: #007acc;
-        color: #fff;
-        border-radius: 3px;
+        width: 100%;
     }
 
-        .top-bar details > div button:hover {
-            background-color: #005fa3;
-        }
-
-
-#cortes-no-ubicados {
-    position: fixed;
-    top: var(--topbar-height);
-    right: 0;
-    width: var(--sidebar-width);
-    height: calc(100vh - var(--topbar-height));
-    background-color: #fff;
-    border-left: 1px solid #ddd;
-    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
-    padding: 1rem;
-    overflow-y: auto;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    z-index: 1150;
-    display: none; /* oculto por defecto */
-    transition: transform 0.3s ease;
-    transform: translateX(100%); /* fuera de vista */
+    #toggleSidebarBtn {
+        position: sticky;
+        top: 10px;
+        left: 10px;
+        z-index: 1000;
+    }
 }
+
 
     #cortes-no-ubicados.show {
         display: block;

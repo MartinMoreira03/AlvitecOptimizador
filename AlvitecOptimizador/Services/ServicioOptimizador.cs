@@ -17,7 +17,11 @@ namespace AlvitecOptimizador.Services
      int toleranciaAlineacion = 0)
         {
             var resultado = new List<UbicacionCorte>();
-
+            foreach (var lamina in laminas)
+            {
+                if (lamina.Alto < lamina.Ancho)
+                    (lamina.Ancho, lamina.Alto) = (lamina.Alto, lamina.Ancho);
+            }
             // 🔹 Dar un TempId único a cada corte para evitar duplicación
             foreach (var c in cortes)
                 c.TempId = Guid.NewGuid();
@@ -131,7 +135,7 @@ namespace AlvitecOptimizador.Services
                     laminasAgrupadas.Remove(keyUsado);
             }
 
-            MostrarDesperdicioTotal(laminas, resultado);
+            //MostrarDesperdicioTotal(laminas, resultado);
             cortes.Clear();
             cortes.AddRange(pendientes);
             return resultado;
