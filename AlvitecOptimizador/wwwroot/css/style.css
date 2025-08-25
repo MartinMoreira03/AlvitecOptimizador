@@ -492,6 +492,24 @@
 }
 
 
+#cortes-no-ubicados {
+    position: fixed;
+    top: var(--topbar-height);
+    right: 0;
+    width: var(--sidebar-width);
+    height: calc(100vh - var(--topbar-height));
+    background-color: #fff;
+    border-left: 1px solid #ddd;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
+    padding: 1rem;
+    overflow-y: auto;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    z-index: 1150;
+    display: none; /* oculto por defecto */
+    transition: transform 0.3s ease;
+    transform: translateX(100%); /* fuera de vista */
+}
+
     #cortes-no-ubicados.show {
         display: block;
         transform: translateX(0);
@@ -541,7 +559,6 @@
         font-size: 0.9rem;
         color: #333;
     }
-
 
 .panel-reporte {
     position: fixed;
