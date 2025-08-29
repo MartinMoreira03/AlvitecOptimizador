@@ -130,7 +130,78 @@ namespace AlvitecOptimizador.Pages
             return RedirectToPage();
         }
 
-       
+
+        //public async Task<IActionResult> OnPostAgregarProyecto()
+        //{
+        //    if (!await VerificarConexionBDAsync())
+        //        return RedirectToPage();
+
+        //    var laminasSesion = HttpContext.Session.GetObject<List<Lamina>>("Laminas") ?? new();
+        //    var ubicacionesSesion = HttpContext.Session.GetObject<List<UbicacionCorte>>("Ubicaciones") ?? new();
+
+        //    if (laminasSesion.Count == 0 || ubicacionesSesion.Count == 0)
+        //    {
+        //        inputsHtmlFormulario();
+        //        return Page();
+        //    }
+
+        //    // Crear proyecto con láminas vacías
+        //    var proyectoDb = new Proyecto
+        //    {
+        //        Nombre = string.IsNullOrWhiteSpace(Proyecto?.Nombre) ? "Proyecto sin nombre" : Proyecto.Nombre,
+        //        Fecha = Proyecto?.Fecha ?? DateTime.Now,
+        //        colLaminas = new()
+        //    };
+
+        //    // Mapear TempId → Lamina del nuevo proyecto
+        //    var mapaLaminas = laminasSesion.ToDictionary(
+        //        l => l.TempId,
+        //        l => new Lamina
+        //        {
+        //            Ancho = l.Ancho,
+        //            Alto = l.Alto,
+        //            colCortes = new List<Corte>()
+        //        }
+        //    );
+
+        //    proyectoDb.colLaminas.AddRange(mapaLaminas.Values);
+
+        //    // Evitar duplicar cortes por TempId
+        //    var mapaCortes = new Dictionary<Guid, Corte>();
+
+        //    foreach (var ubicacion in ubicacionesSesion)
+        //    {
+        //        var corteOriginal = ubicacion.CorteOriginal;
+        //        if (corteOriginal?.Lamina?.TempId == null) continue;
+
+        //        if (!mapaLaminas.TryGetValue(corteOriginal.Lamina.TempId, out var laminaDb))
+        //            continue;
+
+        //        if (!mapaCortes.TryGetValue(corteOriginal.TempId, out var corteDb))
+        //        {
+        //            corteDb = new Corte
+        //            {
+        //                Ancho = corteOriginal.Ancho,
+        //                Alto = corteOriginal.Alto,
+        //                colUbicaciones = new List<UbicacionCorte>()
+        //            };
+        //            laminaDb.colCortes.Add(corteDb);
+        //            mapaCortes[corteOriginal.TempId] = corteDb;
+        //        }
+
+        //        corteDb.colUbicaciones.Add(new UbicacionCorte
+        //        {
+        //            X = ubicacion.X,
+        //            Y = ubicacion.Y,
+        //            CorteOriginal = corteDb
+        //        });
+        //    }
+
+        //    _context.Proyecto.Add(proyectoDb);
+        //    await _context.SaveChangesAsync();
+
+        //    return RedirectToPage();
+        //}
         public async Task<IActionResult> OnPostAgregarProyecto()
         {
             if (!await VerificarConexionBDAsync())
@@ -145,15 +216,15 @@ namespace AlvitecOptimizador.Pages
                 return Page();
             }
 
-            // Crear proyecto con láminas vacías
+            // Crear proyecto
             var proyectoDb = new Proyecto
             {
                 Nombre = string.IsNullOrWhiteSpace(Proyecto?.Nombre) ? "Proyecto sin nombre" : Proyecto.Nombre,
                 Fecha = Proyecto?.Fecha ?? DateTime.Now,
-                colLaminas = new()
+                colLaminas = new List<Lamina>()
             };
 
-            // Mapear TempId → Lamina del nuevo proyecto
+            // Mapear TempId → Lamina
             var mapaLaminas = laminasSesion.ToDictionary(
                 l => l.TempId,
                 l => new Lamina
@@ -166,8 +237,10 @@ namespace AlvitecOptimizador.Pages
 
             proyectoDb.colLaminas.AddRange(mapaLaminas.Values);
 
-            // Evitar duplicar cortes por TempId
+            // Mapear TempId → Corte para evitar duplicados
             var mapaCortes = new Dictionary<Guid, Corte>();
+
+            var todasUbicaciones = new List<UbicacionCorte>();
 
             foreach (var ubicacion in ubicacionesSesion)
             {
@@ -189,16 +262,19 @@ namespace AlvitecOptimizador.Pages
                     mapaCortes[corteOriginal.TempId] = corteDb;
                 }
 
-                corteDb.colUbicaciones.Add(new UbicacionCorte
+                // Crear UbicacionCorte sin referencia circular a CorteOriginal
+                var ubic = new UbicacionCorte
                 {
                     X = ubicacion.X,
-                    Y = ubicacion.Y,
-                    CorteOriginal = corteDb
-                });
+                    Y = ubicacion.Y
+                };
+                corteDb.colUbicaciones.Add(ubic);
+                todasUbicaciones.Add(ubic);
             }
 
+            // Insertar todo en lote
             _context.Proyecto.Add(proyectoDb);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(); // EF insertará en cascada las láminas, cortes y ubicaciones
 
             return RedirectToPage();
         }
@@ -439,7 +515,7 @@ namespace AlvitecOptimizador.Pages
         //}
         public async Task<IActionResult> OnPostModificarAsync()
         {
-            var stopwatch = Stopwatch.StartNew();
+            //var stopwatch = Stopwatch.StartNew();
             var idProyecto = HttpContext.Session.GetInt32("IdProyecto") ?? 0;
 
             // Traer solo el proyecto (sin Includes pesados)
@@ -511,8 +587,8 @@ namespace AlvitecOptimizador.Pages
 
             MostrarBotonModificar = false;
             TempData["MensajeExito"] = "La modificación se realizó exitosamente.";
-            stopwatch.Stop();
-            Console.WriteLine($"Tiempo de demora OnPostModificarAsync: {stopwatch.ElapsedMilliseconds} ms");
+            //stopwatch.Stop();
+            //Console.WriteLine($"Tiempo de demora OnPostModificarAsync: {stopwatch.ElapsedMilliseconds} ms");
             return await OnPostSeleccionarAsync(idProyecto);
         }
 
