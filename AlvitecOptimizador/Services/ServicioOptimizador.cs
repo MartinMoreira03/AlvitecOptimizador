@@ -11,10 +11,9 @@ namespace AlvitecOptimizador.Services
     public class ServicioOptimizador
     {
         public List<UbicacionCorte> OptimizarCortesEnLaminas(
-     List<Lamina> laminas,
-     List<Corte> cortes,
-     bool permitirRotacion = true,
-     int toleranciaAlineacion = 0)
+      List<Lamina> laminas,
+      List<Corte> cortes,
+      bool permitirRotacion = true)
         {
             var resultado = new List<UbicacionCorte>();
             foreach (var lamina in laminas)
@@ -22,16 +21,36 @@ namespace AlvitecOptimizador.Services
                 if (lamina.Alto < lamina.Ancho)
                     (lamina.Ancho, lamina.Alto) = (lamina.Alto, lamina.Ancho);
             }
-            // 🔹 Dar un TempId único a cada corte para evitar duplicación
+
+            // Dar un TempId único a cada corte
             foreach (var c in cortes)
                 c.TempId = Guid.NewGuid();
 
-            // Agrupar cortes idénticos para acelerar
-            var pendientes = cortes
-                .GroupBy(c => new { c.Ancho, c.Alto })
-                .SelectMany(g => g.OrderByDescending(c => c.Ancho * c.Alto))
-                .ToList();
+            // Agrupar cortes idénticos
+            var ordenados = cortes.OrderByDescending(c => c.Ancho * c.Alto).ToList();
 
+            var pendientes = new List<Corte>();
+            while (ordenados.Any())
+            {
+                var principal = ordenados[0];
+                pendientes.Add(principal);
+                ordenados.RemoveAt(0);
+
+                // Agrupar cortes semejantes
+                var semejantes = ordenados
+                    .Where(c =>
+                        Math.Abs(c.Ancho - principal.Ancho) <= principal.Ancho * 0.15 &&
+                        Math.Abs(c.Alto - principal.Alto) <= principal.Alto * 0.15
+                    )
+                    .OrderByDescending(c => c.Ancho * c.Alto)
+                    .ToList();
+
+                foreach (var s in semejantes)
+                {
+                    pendientes.Add(s);
+                    ordenados.Remove(s);
+                }
+            }
             // Agrupar laminas por dimensiones
             var laminasAgrupadas = laminas
                 .GroupBy(l => new { l.Ancho, l.Alto })
@@ -43,7 +62,7 @@ namespace AlvitecOptimizador.Services
 
                 foreach (var kv in laminasAgrupadas)
                 {
-                    var lam = kv.Value.Peek(); // simulamos con cualquiera del grupo
+                    var lam = kv.Value.Peek();
 
                     int anchoLamina = lam.Ancho;
                     int altoLamina = lam.Alto;
@@ -62,7 +81,7 @@ namespace AlvitecOptimizador.Services
                         var candidato = pendientesSim
                             .SelectMany(corte =>
                                 ObtenerOrientaciones(corte, permitirRotacion)
-                                .SelectMany(ori => GenerarOpciones(freeRects, corte, ori, toleranciaAlineacion)))
+                                .SelectMany(ori => GenerarOpciones(freeRects, corte, ori)))
                             .Where(o => o.Rect.Width > 0 && o.Rect.Height > 0)
                             .Select(o => new
                             {
@@ -79,15 +98,9 @@ namespace AlvitecOptimizador.Services
 
                         placed.Add((candidato.Rect, candidato.Corte));
 
-                        var dividido = DividirRectangulosLibres(
-                            freeRects,
-                            candidato.Rect,
-                            lineasV,
-                            lineasH,
-                            toleranciaAlineacion);
+                        var dividido = DividirRectangulosLibres(freeRects, candidato.Rect, lineasV, lineasH);
                         freeRects = FusionarYLimpiar(dividido);
 
-                        // 🔹 remover por TempId único
                         var toRemove = pendientesSim.FirstOrDefault(p => p.TempId == candidato.Corte.TempId);
                         if (toRemove != null) pendientesSim.Remove(toRemove);
                     }
@@ -97,7 +110,6 @@ namespace AlvitecOptimizador.Services
                     simulaciones.Add((lam, placed, pendientesSim, waste, lamArea));
                 }
 
-                // Selección de la mejor simulación
                 var fitsAll = simulaciones.Where(s => s.Remaining.Count == 0).ToList();
                 var elegidoSim = fitsAll.Any()
                     ? fitsAll.OrderBy(s => s.LaminaArea).First()
@@ -109,7 +121,6 @@ namespace AlvitecOptimizador.Services
 
                 if (elegidoSim.Placed.Count == 0) break;
 
-                // 🔹 Usar una lamina real del grupo elegido
                 var keyUsado = new { elegidoSim.Lamina.Ancho, elegidoSim.Lamina.Alto };
                 var laminaUsada = laminasAgrupadas[keyUsado].Dequeue();
 
@@ -135,7 +146,6 @@ namespace AlvitecOptimizador.Services
                     laminasAgrupadas.Remove(keyUsado);
             }
 
-            //MostrarDesperdicioTotal(laminas, resultado);
             cortes.Clear();
             cortes.AddRange(pendientes);
             return resultado;
@@ -151,26 +161,23 @@ namespace AlvitecOptimizador.Services
         private IEnumerable<dynamic> GenerarOpciones(
             List<Rectangle> fr,
             Corte corte,
-            (int Width, int Height) ori,
-            int tol)
+            (int Width, int Height) ori)
         {
             foreach (var freeRect in fr)
             {
                 if (ori.Width > freeRect.Width || ori.Height > freeRect.Height)
                     continue;
 
-                // Coloca siempre en esquina superior-izquierda, sin desplazamientos
                 var rect = new Rectangle(freeRect.Left, freeRect.Top, ori.Width, ori.Height);
                 yield return new { Corte = corte, FreeRect = freeRect, Rect = rect };
             }
         }
 
         private List<Rectangle> DividirRectangulosLibres(
-            List<Rectangle> freeRects,
-            Rectangle colocado,
-            SortedSet<int> lineasVerticales,
-            SortedSet<int> lineasHorizontales,
-            int tol)
+     List<Rectangle> freeRects,
+     Rectangle colocado,
+     SortedSet<int> lineasVerticales,
+     SortedSet<int> lineasHorizontales)
         {
             var nuevos = new List<Rectangle>();
 
@@ -182,66 +189,34 @@ namespace AlvitecOptimizador.Services
                 }
                 else
                 {
-                    // Izquierda
                     if (colocado.Left > fr.Left)
-                        nuevos.Add(new Rectangle(
-                            fr.Left, fr.Top,
-                            colocado.Left - fr.Left,
-                            fr.Height));
+                        nuevos.Add(new Rectangle(fr.Left, fr.Top, colocado.Left - fr.Left, fr.Height));
 
-                    // Derecha
                     if (fr.Right > colocado.Right)
-                        nuevos.Add(new Rectangle(
-                            colocado.Right, fr.Top,
-                            fr.Right - colocado.Right,
-                            fr.Height));
+                        nuevos.Add(new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, fr.Height));
 
-                    // Arriba
                     if (colocado.Top > fr.Top)
                     {
                         int x1 = Math.Max(fr.Left, colocado.Left);
                         int x2 = Math.Min(fr.Right, colocado.Right);
-                        nuevos.Add(new Rectangle(
-                            x1, fr.Top,
-                            x2 - x1,
-                            colocado.Top - fr.Top));
+                        nuevos.Add(new Rectangle(x1, fr.Top, x2 - x1, colocado.Top - fr.Top));
                     }
 
-                    // Abajo
                     if (fr.Bottom > colocado.Bottom)
                     {
                         int x1 = Math.Max(fr.Left, colocado.Left);
                         int x2 = Math.Min(fr.Right, colocado.Right);
-                        nuevos.Add(new Rectangle(
-                            x1, colocado.Bottom,
-                            x2 - x1,
-                            fr.Bottom - colocado.Bottom));
+                        nuevos.Add(new Rectangle(x1, colocado.Bottom, x2 - x1, fr.Bottom - colocado.Bottom));
                     }
                 }
             }
 
             return nuevos
-                .Select(r => AjustarRectanguloALineasFlexible(r, lineasVerticales, lineasHorizontales, tol))
                 .Where(r => r.Width > 0 && r.Height > 0)
                 .ToList();
         }
 
-        private Rectangle AjustarRectanguloALineasFlexible(
-            Rectangle rect,
-            SortedSet<int> lineasV,
-            SortedSet<int> lineasH,
-            int tol)
-        {
-            // Con tol=0, sólo “snap” si coincide exactamente, sino deja original
-            int left = lineasV.Contains(rect.Left) ? rect.Left : rect.Left;
-            int right = lineasV.Contains(rect.Right) ? rect.Right : rect.Right;
-            int top = lineasH.Contains(rect.Top) ? rect.Top : rect.Top;
-            int bottom = lineasH.Contains(rect.Bottom) ? rect.Bottom : rect.Bottom;
 
-            return new Rectangle(left, top,
-                Math.Max(0, right - left),
-                Math.Max(0, bottom - top));
-        }
 
         private List<Rectangle> FusionarYLimpiar(List<Rectangle> rects)
         {
@@ -289,25 +264,7 @@ namespace AlvitecOptimizador.Services
                 yield return (corte.Alto, corte.Ancho);
         }
 
-        private double MostrarDesperdicioTotal(List<Lamina> laminas, List<UbicacionCorte> ubicaciones)
-        {
-            var usadas = laminas
-                .Where(l => ubicaciones.Any(u => u.CorteOriginal.Lamina != null && u.CorteOriginal.Lamina.TempId == l.TempId))
-                .ToList();
-
-            double totalL = usadas.Sum(l => (double)l.Ancho * l.Alto);
-            double totalC = ubicaciones.Sum(u => (double)u.CorteOriginal.Ancho * u.CorteOriginal.Alto);
-
-            double despT = totalL > 0 ? 100.0 * (totalL - totalC) / totalL : 0;
-            despT = Math.Round(despT, 2); // redondea a 2 decimales
-
-            Console.WriteLine();
-            Console.WriteLine("Resumen general:");
-            Console.WriteLine($"Láminas usadas: {usadas.Count} de {laminas.Count}");
-            Console.WriteLine($"Desperdicio TOTAL (solo láminas usadas): {despT}%");
-
-            return despT;
-        }
+       
 
     }
 
