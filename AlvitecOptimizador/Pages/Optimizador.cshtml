@@ -23,7 +23,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.0/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib/dist/pdf-lib.min.js"></script>
-    
+
 
 </head>
 <body>
@@ -154,10 +154,17 @@
             </div>
         </div>
 
-       
+        <div>
+            @if (TempData["MensajeError"] != null)
+            {
+                <script>
+                    alert("@TempData["MensajeError"]");
+                </script>
+            }
+        </div>
 
         <div class="sidebar" id="sidebar">
-    
+
             <form asp-page-handler="ImportarArchivos" method="post" enctype="multipart/form-data">
 
                 <input type="file" id="archivo" name="archivo" accept=".xlsx,.pdf" required />
@@ -190,6 +197,9 @@
                                     <input type="number" min="0" name="LaminasCantidad[@i]"
                                            value="@(Model.LaminasCantidad != null && Model.LaminasCantidad.Count > i && Model.LaminasCantidad[i].HasValue && Model.LaminasCantidad[i] > 0 ? Model.LaminasCantidad[i].ToString() : "")" />
                                 </td>
+                                <td>
+                                    <button type="button" onclick="eliminarLamina(this)" style="background:#e74c3c;color:#fff;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;">X</button>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -221,6 +231,9 @@
                                     <input type="number" min="0" name="CortesCantidad[@i]"
                                            value="@(Model.CortesCantidad != null && Model.CortesCantidad.Count > i && Model.CortesCantidad[i].HasValue && Model.CortesCantidad[i] > 0 ? Model.CortesCantidad[i].ToString() : "")" />
                                 </td>
+                                <td>
+                                    <button type="button" onclick="eliminarCorte(this)" style="background:#e74c3c;color:#fff;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;">X</button>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -228,7 +241,7 @@
                 <button type="button" class="secondary-button" onclick="agregarCorte()">Agregar más Cortes</button>
 
             </form>
-        
+
         </div>
 
         @if (Model.CortesNoUbicados != null && Model.CortesNoUbicados.Any())
