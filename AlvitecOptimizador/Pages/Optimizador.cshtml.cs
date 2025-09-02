@@ -210,107 +210,134 @@ namespace AlvitecOptimizador.Pages
 
         public async Task<IActionResult> OnPostSeleccionarAsync(int id)
         {
-            var proyectoData = await _context.Proyecto
-                .AsNoTracking()
-                .Where(p => p.Id == id)
-                .Select(p => new
-                {
-                    p.Id,
-                    p.Nombre,
-                    Laminas = p.colLaminas.Select(l => new
-                    {
-                        l.Ancho,
-                        l.Alto,
-                        Cortes = l.colCortes.Select(c => new
-                        {
-                            c.Ancho,
-                            c.Alto,
-                            Ubicaciones = c.colUbicaciones.Select(u => new { u.X, u.Y }).ToList()
-                        }).ToList()
-                    }).ToList()
-                })
-                .FirstOrDefaultAsync();
-
-            if (proyectoData == null)
-                return NotFound();
-
-            IdProyecto = proyectoData.Id;
-            NombreProyecto = proyectoData.Nombre;
-
-            var laminasLista = new List<Lamina>();
-            var ubicacionesLista = new List<UbicacionCorte>();
-            var cortesNoUbicados = new List<Corte>();
-
-            var laminasAgrupadas = new Dictionary<(int Ancho, int Alto), int>();
-            var cortesAgrupados = new Dictionary<(int Ancho, int Alto), int>();
-
-            foreach (var laminaDto in proyectoData.Laminas)
+            try
             {
-                var lamina = new Lamina
-                {
-                    Ancho = laminaDto.Ancho,
-                    Alto = laminaDto.Alto,
-                    TempId = Guid.NewGuid()
-                };
-                laminasLista.Add(lamina);
-
-
-                var keyLamina = (lamina.Ancho, lamina.Alto);
-                laminasAgrupadas[keyLamina] = laminasAgrupadas.TryGetValue(keyLamina, out var countL)
-                    ? countL + 1
-                    : 1;
-
-                foreach (var corteDto in laminaDto.Cortes)
-                {
-                    var corte = new Corte
+                var proyectoData = await _context.Proyecto
+                    .AsNoTracking()
+                    .Where(p => p.Id == id)
+                    .Select(p => new
                     {
-                        Ancho = corteDto.Ancho,
-                        Alto = corteDto.Alto,
-                        Lamina = lamina
+                        p.Id,
+                        p.Nombre,
+                        Laminas = p.colLaminas.Select(l => new
+                        {
+                            l.Ancho,
+                            l.Alto,
+                            Cortes = l.colCortes.Select(c => new
+                            {
+                                c.Ancho,
+                                c.Alto,
+                                Ubicaciones = c.colUbicaciones.Select(u => new { u.X, u.Y }).ToList()
+                            }).ToList()
+                        }).ToList()
+                    })
+                    .FirstOrDefaultAsync();
+
+                if (proyectoData == null)
+                {
+                    TempData["MensajeError"] = "El proyecto seleccionado ya no existe (posiblemente fue eliminado).";
+                    // Podés usar return Page(); o redirigir para PRG:
+                    return RedirectToPage(); // PRG: evita reposts y vuelve a ejecutar OnGet
+                }
+
+                IdProyecto = proyectoData.Id;
+                NombreProyecto = proyectoData.Nombre;
+
+                var laminasLista = new List<Lamina>();
+                var ubicacionesLista = new List<UbicacionCorte>();
+                var cortesNoUbicados = new List<Corte>();
+
+                var laminasAgrupadas = new Dictionary<(int Ancho, int Alto), int>();
+                var cortesAgrupados = new Dictionary<(int Ancho, int Alto), int>();
+
+                foreach (var laminaDto in proyectoData.Laminas)
+                {
+                    var lamina = new Lamina
+                    {
+                        Ancho = laminaDto.Ancho,
+                        Alto = laminaDto.Alto,
+                        TempId = Guid.NewGuid()
                     };
+                    laminasLista.Add(lamina);
 
-
-                    var keyCorte = (corte.Ancho, corte.Alto);
-                    cortesAgrupados[keyCorte] = cortesAgrupados.TryGetValue(keyCorte, out var countC)
-                        ? countC + 1
+                    var keyLamina = (lamina.Ancho, lamina.Alto);
+                    laminasAgrupadas[keyLamina] = laminasAgrupadas.TryGetValue(keyLamina, out var countL)
+                        ? countL + 1
                         : 1;
 
-                    if (corteDto.Ubicaciones.Any())
+                    foreach (var corteDto in laminaDto.Cortes)
                     {
-                        foreach (var u in corteDto.Ubicaciones)
+                        var corte = new Corte
                         {
-                            var ubicacion = new UbicacionCorte(u.X, u.Y, corte);
-                            ubicacionesLista.Add(ubicacion);
+                            Ancho = corteDto.Ancho,
+                            Alto = corteDto.Alto,
+                            Lamina = lamina
+                        };
+
+                        var keyCorte = (corte.Ancho, corte.Alto);
+                        cortesAgrupados[keyCorte] = cortesAgrupados.TryGetValue(keyCorte, out var countC)
+                            ? countC + 1
+                            : 1;
+
+                        if (corteDto.Ubicaciones.Any())
+                        {
+                            foreach (var u in corteDto.Ubicaciones)
+                            {
+                                var ubicacion = new UbicacionCorte(u.X, u.Y, corte);
+                                ubicacionesLista.Add(ubicacion);
+                            }
+                        }
+                        else
+                        {
+                            cortesNoUbicados.Add(corte);
                         }
                     }
-                    else
-                    {
-                        cortesNoUbicados.Add(corte);
-                    }
                 }
+
+                HttpContext.Session.SetObject("Laminas", laminasLista);
+                HttpContext.Session.SetObject("Ubicaciones", ubicacionesLista);
+                HttpContext.Session.SetObject("CortesNoUbicados", cortesNoUbicados);
+
+                HttpContext.Session.SetObject("Form_AnchoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Ancho).ToList());
+                HttpContext.Session.SetObject("Form_AltoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Alto).ToList());
+                HttpContext.Session.SetObject("Form_LaminasCantidad", laminasAgrupadas.Values.Select(v => (int?)v).ToList());
+
+                HttpContext.Session.SetObject("Form_CortesAncho", cortesAgrupados.Keys.Select(k => (int?)k.Ancho).ToList());
+                HttpContext.Session.SetObject("Form_CortesAlto", cortesAgrupados.Keys.Select(k => (int?)k.Alto).ToList());
+                HttpContext.Session.SetObject("Form_CortesCantidad", cortesAgrupados.Values.Select(v => (int?)v).ToList());
+
+                HttpContext.Session.SetString("NombreProyecto", NombreProyecto);
+                HttpContext.Session.SetInt32("IdProyecto", IdProyecto);
+
+                MostrarBotonModificar = true;
+                HttpContext.Session.SetString("MostrarBotonModificar", "true");
+
+                return RedirectToPage();
             }
-
-
-            HttpContext.Session.SetObject("Laminas", laminasLista);
-            HttpContext.Session.SetObject("Ubicaciones", ubicacionesLista);
-            HttpContext.Session.SetObject("CortesNoUbicados", cortesNoUbicados);
-
-            HttpContext.Session.SetObject("Form_AnchoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Ancho).ToList());
-            HttpContext.Session.SetObject("Form_AltoLamina", laminasAgrupadas.Keys.Select(k => (int?)k.Alto).ToList());
-            HttpContext.Session.SetObject("Form_LaminasCantidad", laminasAgrupadas.Values.Select(v => (int?)v).ToList());
-
-            HttpContext.Session.SetObject("Form_CortesAncho", cortesAgrupados.Keys.Select(k => (int?)k.Ancho).ToList());
-            HttpContext.Session.SetObject("Form_CortesAlto", cortesAgrupados.Keys.Select(k => (int?)k.Alto).ToList());
-            HttpContext.Session.SetObject("Form_CortesCantidad", cortesAgrupados.Values.Select(v => (int?)v).ToList());
-
-            HttpContext.Session.SetString("NombreProyecto", NombreProyecto);
-            HttpContext.Session.SetInt32("IdProyecto", IdProyecto);
-
-            MostrarBotonModificar = true;
-            HttpContext.Session.SetString("MostrarBotonModificar", "true");
-
-            return RedirectToPage();
+            catch (ArgumentException ex)
+            {
+                System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - ArgumentException: {ex}");
+                TempData["MensajeError"] = "Se recibió un parámetro inválido al seleccionar el proyecto.";
+                OnGet();
+                return RedirectToPage();
+            }
+            catch (InvalidOperationException ex)
+            {
+                System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - InvalidOperationException: {ex}");
+                TempData["MensajeError"] = "Ocurrió un problema al consultar los datos del proyecto.";
+                OnGet();
+                return RedirectToPage();
+            }
+            catch (Exception ex)
+            {
+                // Captura general: registrar y mostrar mensaje genérico al usuario
+                System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - Excepción inesperada: {ex}");
+                TempData["MensajeError"] = "Ocurrió un error inesperado al seleccionar el proyecto.";
+                OnGet();
+                return RedirectToPage();
+            }
         }
+
         public IActionResult OnPostReset()
         {
             UbicacionesCorte = new List<UbicacionCorte>();
@@ -347,22 +374,54 @@ namespace AlvitecOptimizador.Pages
 
         public async Task<IActionResult> OnPostEliminar(int id)
         {
-            if (!await VerificarConexionBDAsync())
+            try
             {
+                if (!await VerificarConexionBDAsync())
+                {
+                    return RedirectToPage();
+                }
+
+                var proyecto = await _context.Proyecto.FindAsync(id);
+                if (proyecto != null)
+                {
+                    _context.Proyecto.Remove(proyecto);
+                    await _context.SaveChangesAsync();
+                    TempData["MensajeExito"] = "Proyecto eliminado correctamente.";
+                }
+                else
+                {
+                    TempData["MensajeInfo"] = "No se encontró el proyecto especificado.";
+                }
 
                 return RedirectToPage();
             }
-            var proyecto = _context.Proyecto.Find(id);
-            if (proyecto != null)
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
             {
-                _context.Proyecto.Remove(proyecto);
-                _context.SaveChanges();
+                System.Diagnostics.Trace.TraceError($"OnPostEliminar - DbUpdateException: {ex}");
+                TempData["MensajeError"] = "Ocurrió un error al actualizar la base de datos al intentar eliminar el proyecto.";
+                return RedirectToPage();
             }
-
-            return RedirectToPage();
+            catch (ArgumentException ex)
+            {
+                System.Diagnostics.Trace.TraceError($"OnPostEliminar - ArgumentException: {ex}");
+                TempData["MensajeError"] = "Se recibió un parámetro inválido.";
+                return RedirectToPage();
+            }
+            catch (InvalidOperationException ex)
+            {
+                System.Diagnostics.Trace.TraceError($"OnPostEliminar - InvalidOperationException: {ex}");
+                TempData["MensajeError"] = "La operación de eliminación no se pudo completar.";
+                return RedirectToPage();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError($"OnPostEliminar - Excepción inesperada: {ex}");
+                TempData["MensajeError"] = "Ocurrió un error inesperado al eliminar el proyecto.";
+                return RedirectToPage();
+            }
         }
 
-     
+
         public async Task<IActionResult> OnPostModificarAsync()
         {
     
