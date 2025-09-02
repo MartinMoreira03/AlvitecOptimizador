@@ -21,7 +21,7 @@ function toggleVentana() {
         modal.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
         document.getElementById('buscarProyecto').focus();
-        PaginacionProyectos.inicializar(); 
+        PaginacionProyectos.inicializar();
     } else {
         modal.style.display = "none";
         modal.setAttribute('aria-hidden', 'true');
@@ -173,9 +173,36 @@ function agregarLamina() {
           <td><input min="0" type="number" name="AnchoLamina[${index}]" /></td>
           <td><input min="0" type="number" name="AltoLamina[${index}]" /></td>
           <td><input min="0" type="number" name="LaminasCantidad[${index}]" /></td>
+          <button type="button" onclick="eliminarLamina(this)" style="background:#e74c3c;color:#fff;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;">X</button>
       `;
     tableBody.appendChild(newRow);
 }
+
+function eliminarLamina(btn) {
+    // Si no se pasó el botón, no hacemos nada
+    if (!btn) return;
+
+    // Elimina la fila correspondiente
+    const row = btn.closest('tr.lamina');
+    if (row) row.remove();
+
+    // Reindexamos los nombres para que queden secuenciales: [0], [1], [2], ...
+    reindexLaminas();
+}
+
+function reindexLaminas() {
+    const rows = document.querySelectorAll('#laminasTable tbody tr.lamina');
+    rows.forEach((tr, i) => {
+        const ancho = tr.querySelector('input[name^="AnchoLamina"]');
+        const alto = tr.querySelector('input[name^="AltoLamina"]');
+        const cant = tr.querySelector('input[name^="LaminasCantidad"]');
+
+        if (ancho) ancho.setAttribute('name', `AnchoLamina[${i}]`);
+        if (alto) alto.setAttribute('name', `AltoLamina[${i}]`);
+        if (cant) cant.setAttribute('name', `LaminasCantidad[${i}]`);
+    });
+}
+
 
 function agregarCorte() {
     const tableBody = document.querySelector("#cortesTable tbody");
@@ -187,9 +214,33 @@ function agregarCorte() {
           <td><input type="number" min="0" name="CortesAncho[${index}]" /></td>
           <td><input type="number" min="0" name="CortesAlto[${index}]" /></td>
           <td><input type="number" min="0" name="CortesCantidad[${index}]" /></td>
+          <button type="button" onclick="eliminarCorte(this)" style="background:#e74c3c;color:#fff;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;">X</button>
       `;
     tableBody.appendChild(newRow);
 }
+
+function eliminarCorte(btn) {
+    // Elimina la fila del botón presionado
+    const row = btn.closest('tr.corte');
+    if (row) row.remove();
+
+    // Reindexa todos los inputs para mantener nombres secuenciales: [0], [1], [2], ...
+    reindexCortes();
+}
+
+function reindexCortes() {
+    const rows = document.querySelectorAll('#cortesTable tbody tr.corte');
+    rows.forEach((tr, i) => {
+        const ancho = tr.querySelector('input[name^="CortesAncho"]');
+        const alto = tr.querySelector('input[name^="CortesAlto"]');
+        const cant = tr.querySelector('input[name^="CortesCantidad"]');
+
+        if (ancho) ancho.setAttribute('name', `CortesAncho[${i}]`);
+        if (alto) alto.setAttribute('name', `CortesAlto[${i}]`);
+        if (cant) cant.setAttribute('name', `CortesCantidad[${i}]`);
+    });
+}
+
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
     sidebar.classList.toggle('show');
@@ -207,4 +258,3 @@ window.addEventListener('click', function (e) {
         panel.classList.remove('show');
     }
 });
- 

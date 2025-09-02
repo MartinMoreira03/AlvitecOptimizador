@@ -82,8 +82,8 @@ namespace AlvitecOptimizador.Pages
 
         public IActionResult OnPostOptimizar()
         {
-            // Inicializar inputs si vienen null
-            inputsHtmlFormulario();
+     
+         
 
             var listaCortes = Enumerable.Range(0, CortesAncho?.Count ?? 0)
                 .Where(i => CortesAncho[i].GetValueOrDefault() > 0
@@ -101,11 +101,6 @@ namespace AlvitecOptimizador.Pages
                     .Select(_ => new Lamina(AnchoLamina[i].Value, AltoLamina[i].Value)))
                 .ToList();
 
-            if (!listaCortes.Any() || !listaLaminas.Any())
-            {
-                ModelState.AddModelError("", "Debe ingresar al menos una lámina y un corte antes de optimizar.");
-                return Page();
-            }
 
             // Ejecutar optimización
             var servicio = new ServicioOptimizador();
@@ -124,8 +119,8 @@ namespace AlvitecOptimizador.Pages
             HttpContext.Session.SetObject("Form_CortesAlto", CortesAlto);
             HttpContext.Session.SetObject("Form_CortesCantidad", CortesCantidad);
 
-            ModelState.Clear();
-            inputsHtmlFormulario();
+        
+           
 
             return RedirectToPage();
         }
@@ -523,28 +518,67 @@ namespace AlvitecOptimizador.Pages
 
         public IActionResult OnPostImportarArchivos(IFormFile archivo)
         {
-            if (archivo == null || archivo.Length == 0)
-            {   OnGet();
+            try
+            {
+                if (archivo == null || archivo.Length == 0)
+                {
+                    OnGet();
+                    return Page();
+                }
+
+                var extensionesPermitidasPdf = new[] { ".pdf" };
+                var extensionesPermitidasExcel = new[] { ".xlsx" };
+
+                var extension = Path.GetExtension(archivo.FileName).ToLowerInvariant();
+
+                bool esPdf = extensionesPermitidasPdf.Contains(extension);
+                bool esExcel = extensionesPermitidasExcel.Contains(extension);
+
+                if (esPdf)
+                {
+                    TempData["MensajeExito"] = "Importación realizada con éxito.";
+                    imortarArchivoPdf(archivo);
+                }
+                else if (esExcel)
+                {
+                    TempData["MensajeExito"] = "Importación realizada con éxito.";
+                    ImportarHojaExcel(archivo);
+                }
+
+                return RedirectToPage();
+            }
+            catch (ArgumentNullException ex)
+            {
+                // Parámetro o archivo nulo inesperado
+                System.Diagnostics.Trace.TraceError($"OnPostImportarArchivos - ArgumentNullException: {ex}");
+                TempData["MensajeError"] = "No se recibió un archivo válido.";
+                OnGet();
                 return Page();
             }
-            var extensionesPermitidasPdf = new[] { ".pdf" };
-            var extensionesPermitidasExcel = new[] { ".xlsx" };
-
-            var extension = Path.GetExtension(archivo.FileName).ToLowerInvariant();
-
-            bool esPdf = extensionesPermitidasPdf.Contains(extension);
-            bool esExcel = extensionesPermitidasExcel.Contains(extension);
-            if (esPdf)
+            catch (IOException ex)
             {
-                TempData["MensajeExito"] = "Importacion Realizada con exito.";
-                imortarArchivoPdf(archivo);
+                // Errores de lectura/escritura
+                System.Diagnostics.Trace.TraceError($"OnPostImportarArchivos - IOException: {ex}");
+                TempData["MensajeError"] = "Ocurrió un error al leer el archivo.";
+                OnGet();
+                return Page();
             }
-            else if (esExcel)
+            catch (UnauthorizedAccessException ex)
             {
-                TempData["MensajeExito"] = "Importacion Realizada con exito.";
-                ImportarHojaExcel(archivo);
+                // Problemas de permisos
+                System.Diagnostics.Trace.TraceError($"OnPostImportarArchivos - UnauthorizedAccessException: {ex}");
+                TempData["MensajeError"] = "No tiene permisos para acceder al archivo.";
+                OnGet();
+                return Page();
             }
-            return RedirectToPage();
+            catch (Exception ex)
+            {
+                // Excepción general
+                System.Diagnostics.Trace.TraceError($"OnPostImportarArchivos - Exception inesperada: {ex}");
+                TempData["MensajeError"] = "Ocurrió un error inesperado al procesar el archivo.";
+                OnGet();
+                return Page();
+            }
         }
         public void imortarArchivoPdf(IFormFile archivo)
         {
