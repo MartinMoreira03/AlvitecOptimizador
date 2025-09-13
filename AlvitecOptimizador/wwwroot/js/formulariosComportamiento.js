@@ -28,7 +28,18 @@ function toggleVentana() {
         document.body.style.overflow = '';
     }
 }
+function cerrarModalBandera() {
+    const modal = document.getElementById('modalConfirmacion');
+    modal.classList.remove('show');
+}
 
+// Opcional: si quieres cerrar modal al hacer clic fuera del contenido
+window.onclick = function (event) {
+    const modal = document.getElementById('modalConfirmacion');
+    if (event.target === modal) {
+        cerrarModal();
+    }
+};
 function filtrarProyectos() {
     PaginacionProyectos.filtrar();
 }

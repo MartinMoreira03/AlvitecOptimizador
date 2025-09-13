@@ -48,6 +48,53 @@ namespace AlvitecOptimizador.Pages
         [BindProperty]
         public bool MostrarBotonModificar { get; set; }
 
+        // Una sola bandera por sesión/usuario, compartida por todos los métodos
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _banderas = new();
+
+        // Clave por sesión (o por usuario si preferís)
+        private string ClaveBanderaSesion => HttpContext.Session.Id ?? HttpContext.Connection.Id;
+
+        // Toma atómica: true si la bandera se tomó; false si ya estaba ocupada
+        private bool TryTomarBandera()
+        {
+            return _banderas.TryAdd(ClaveBanderaSesion, 1);
+        }
+
+        // Libera la bandera (idempotente)
+        private void LiberarBandera()
+        {
+            _banderas.TryRemove(ClaveBanderaSesion, out _);
+        }
+
+        private async Task<IActionResult> EjecutarOperacion(Func<Task<IActionResult>> operacion)
+        {
+            if (!TryTomarBandera())
+            {
+                // Ya hay otra operación en curso → pedimos confirmación
+                TempData["OperacionPendiente"] = true;
+                return RedirectToPage();
+            }
+
+            try
+            {
+                return await operacion();
+            }
+            finally
+            {
+                LiberarBandera();
+            }
+        }
+        public IActionResult OnPostConfirmar(bool continuar)
+        {
+            if (continuar)
+            {
+                // Cancela la operación actual para que se pueda ejecutar la nueva
+                LiberarBandera();
+            }
+
+            // Redirige para que el usuario vuelva a hacer clic en Optimizar
+            return RedirectToPage();
+        }
 
         public void OnGet()
         {
@@ -80,59 +127,58 @@ namespace AlvitecOptimizador.Pages
             inputsHtmlFormulario();
         }
 
-        public IActionResult OnPostOptimizar()
+        public async Task<IActionResult> OnPostOptimizar()
         {
-     
-         
+            return await EjecutarOperacion(async () =>
+            {
+                // Construcción de listas de cortes
+                var listaCortes = Enumerable.Range(0, CortesAncho?.Count ?? 0)
+                    .Where(i => CortesAncho[i].GetValueOrDefault() > 0
+                             && CortesAlto[i].GetValueOrDefault() > 0
+                             && CortesCantidad[i].GetValueOrDefault() > 0)
+                    .SelectMany(i => Enumerable.Range(0, CortesCantidad[i].Value)
+                        .Select(_ => new Corte(CortesAncho[i].Value, CortesAlto[i].Value)))
+                    .ToList();
 
-            var listaCortes = Enumerable.Range(0, CortesAncho?.Count ?? 0)
-                .Where(i => CortesAncho[i].GetValueOrDefault() > 0
-                         && CortesAlto[i].GetValueOrDefault() > 0
-                         && CortesCantidad[i].GetValueOrDefault() > 0)
-                .SelectMany(i => Enumerable.Range(0, CortesCantidad[i].Value)
-                    .Select(_ => new Corte(CortesAncho[i].Value, CortesAlto[i].Value)))
-                .ToList();
+                // Construcción de listas de láminas
+                var listaLaminas = Enumerable.Range(0, AnchoLamina?.Count ?? 0)
+                    .Where(i => AnchoLamina[i].GetValueOrDefault() > 0
+                             && AltoLamina[i].GetValueOrDefault() > 0
+                             && LaminasCantidad[i].GetValueOrDefault() > 0)
+                    .SelectMany(i => Enumerable.Range(0, LaminasCantidad[i].Value)
+                        .Select(_ => new Lamina(AnchoLamina[i].Value, AltoLamina[i].Value)))
+                    .ToList();
 
-            var listaLaminas = Enumerable.Range(0, AnchoLamina?.Count ?? 0)
-                .Where(i => AnchoLamina[i].GetValueOrDefault() > 0
-                         && AltoLamina[i].GetValueOrDefault() > 0
-                         && LaminasCantidad[i].GetValueOrDefault() > 0)
-                .SelectMany(i => Enumerable.Range(0, LaminasCantidad[i].Value)
-                    .Select(_ => new Lamina(AnchoLamina[i].Value, AltoLamina[i].Value)))
-                .ToList();
+                // Ejecutar optimización
+                var servicio = new ServicioOptimizador();
+                UbicacionesCorte = servicio.OptimizarCortesEnLaminas(listaLaminas, listaCortes);
+                LaminasOptimizadas = listaLaminas;
+                CortesNoUbicados = listaCortes;
 
+                // Guardar en sesión
+                HttpContext.Session.SetObject("Ubicaciones", UbicacionesCorte);
+                HttpContext.Session.SetObject("Laminas", LaminasOptimizadas);
+                HttpContext.Session.SetObject("CortesNoUbicados", CortesNoUbicados);
+                HttpContext.Session.SetObject("Form_AnchoLamina", AnchoLamina);
+                HttpContext.Session.SetObject("Form_AltoLamina", AltoLamina);
+                HttpContext.Session.SetObject("Form_LaminasCantidad", LaminasCantidad);
+                HttpContext.Session.SetObject("Form_CortesAncho", CortesAncho);
+                HttpContext.Session.SetObject("Form_CortesAlto", CortesAlto);
+                HttpContext.Session.SetObject("Form_CortesCantidad", CortesCantidad);
 
-            // Ejecutar optimización
-            var servicio = new ServicioOptimizador();
-            UbicacionesCorte = servicio.OptimizarCortesEnLaminas(listaLaminas, listaCortes);
-            LaminasOptimizadas = listaLaminas;
-            CortesNoUbicados = listaCortes;
-
-            // Guardar en sesión
-            HttpContext.Session.SetObject("Ubicaciones", UbicacionesCorte);
-            HttpContext.Session.SetObject("Laminas", LaminasOptimizadas);
-            HttpContext.Session.SetObject("CortesNoUbicados", CortesNoUbicados);
-            HttpContext.Session.SetObject("Form_AnchoLamina", AnchoLamina);
-            HttpContext.Session.SetObject("Form_AltoLamina", AltoLamina);
-            HttpContext.Session.SetObject("Form_LaminasCantidad", LaminasCantidad);
-            HttpContext.Session.SetObject("Form_CortesAncho", CortesAncho);
-            HttpContext.Session.SetObject("Form_CortesAlto", CortesAlto);
-            HttpContext.Session.SetObject("Form_CortesCantidad", CortesCantidad);
-
-        
-           
-
-            return RedirectToPage();
+                return RedirectToPage();
+            });
         }
 
 
-       
+
+
         public async Task<IActionResult> OnPostAgregarProyecto()
         {
-            if (!await VerificarConexionBDAsync())
-                return RedirectToPage();
+            return await EjecutarOperacion(async () =>
+            {
 
-            var laminasSesion = HttpContext.Session.GetObject<List<Lamina>>("Laminas") ?? new();
+                var laminasSesion = HttpContext.Session.GetObject<List<Lamina>>("Laminas") ?? new();
             var ubicacionesSesion = HttpContext.Session.GetObject<List<UbicacionCorte>>("Ubicaciones") ?? new();
 
             if (laminasSesion.Count == 0 || ubicacionesSesion.Count == 0)
@@ -201,11 +247,15 @@ namespace AlvitecOptimizador.Pages
             await _context.SaveChangesAsync(); // EF insertará en cascada las láminas, cortes y ubicaciones
 
             return RedirectToPage();
+            });
         }
 
         public async Task<IActionResult> OnPostSeleccionarAsync(int id)
         {
-            try
+            return await EjecutarOperacion(async () =>
+            {
+
+                try
             {
                 var proyectoData = await _context.Proyecto
                     .AsNoTracking()
@@ -231,8 +281,7 @@ namespace AlvitecOptimizador.Pages
                 if (proyectoData == null)
                 {
                     TempData["MensajeError"] = "El proyecto seleccionado ya no existe (posiblemente fue eliminado).";
-                    // Podés usar return Page(); o redirigir para PRG:
-                    return RedirectToPage(); // PRG: evita reposts y vuelve a ejecutar OnGet
+                    return RedirectToPage();
                 }
 
                 IdProyecto = proyectoData.Id;
@@ -247,40 +296,23 @@ namespace AlvitecOptimizador.Pages
 
                 foreach (var laminaDto in proyectoData.Laminas)
                 {
-                    var lamina = new Lamina
-                    {
-                        Ancho = laminaDto.Ancho,
-                        Alto = laminaDto.Alto,
-                        TempId = Guid.NewGuid()
-                    };
+                    var lamina = new Lamina { Ancho = laminaDto.Ancho, Alto = laminaDto.Alto, TempId = Guid.NewGuid() };
                     laminasLista.Add(lamina);
 
                     var keyLamina = (lamina.Ancho, lamina.Alto);
-                    laminasAgrupadas[keyLamina] = laminasAgrupadas.TryGetValue(keyLamina, out var countL)
-                        ? countL + 1
-                        : 1;
+                    laminasAgrupadas[keyLamina] = laminasAgrupadas.TryGetValue(keyLamina, out var countL) ? countL + 1 : 1;
 
                     foreach (var corteDto in laminaDto.Cortes)
                     {
-                        var corte = new Corte
-                        {
-                            Ancho = corteDto.Ancho,
-                            Alto = corteDto.Alto,
-                            Lamina = lamina
-                        };
+                        var corte = new Corte { Ancho = corteDto.Ancho, Alto = corteDto.Alto, Lamina = lamina };
 
                         var keyCorte = (corte.Ancho, corte.Alto);
-                        cortesAgrupados[keyCorte] = cortesAgrupados.TryGetValue(keyCorte, out var countC)
-                            ? countC + 1
-                            : 1;
+                        cortesAgrupados[keyCorte] = cortesAgrupados.TryGetValue(keyCorte, out var countC) ? countC + 1 : 1;
 
                         if (corteDto.Ubicaciones.Any())
                         {
                             foreach (var u in corteDto.Ubicaciones)
-                            {
-                                var ubicacion = new UbicacionCorte(u.X, u.Y, corte);
-                                ubicacionesLista.Add(ubicacion);
-                            }
+                                ubicacionesLista.Add(new UbicacionCorte(u.X, u.Y, corte));
                         }
                         else
                         {
@@ -313,24 +345,21 @@ namespace AlvitecOptimizador.Pages
             {
                 System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - ArgumentException: {ex}");
                 TempData["MensajeError"] = "Se recibió un parámetro inválido al seleccionar el proyecto.";
-                OnGet();
                 return RedirectToPage();
             }
             catch (InvalidOperationException ex)
             {
                 System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - InvalidOperationException: {ex}");
                 TempData["MensajeError"] = "Ocurrió un problema al consultar los datos del proyecto.";
-                OnGet();
                 return RedirectToPage();
             }
             catch (Exception ex)
             {
-                // Captura general: registrar y mostrar mensaje genérico al usuario
                 System.Diagnostics.Trace.TraceError($"OnPostSeleccionarAsync - Excepción inesperada: {ex}");
                 TempData["MensajeError"] = "Ocurrió un error inesperado al seleccionar el proyecto.";
-                OnGet();
                 return RedirectToPage();
             }
+            });
         }
 
         public IActionResult OnPostReset()
@@ -816,6 +845,9 @@ namespace AlvitecOptimizador.Pages
             HttpContext.Session.SetObject("Form_CortesAncho", anchoExistente);
             HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
         }
+
+
+        
         private async Task<bool> VerificarConexionBDAsync()
         {
             try

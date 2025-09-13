@@ -28,6 +28,25 @@
 </head>
 <body>
 
+    <div id="modalConfirmacion" class="modal @(TempData["OperacionPendiente"] != null ? "show" : "")">
+        <div class="modal-content">
+           
+            <h2>Operación en curso</h2>
+            <p>Ya hay una operación en curso. ¿Deseas cancelarla y ejecutar la nueva?</p>
+
+            <div style="text-align:center; margin-top:1rem;">
+                <form method="post" asp-page-handler="Confirmar" style="display:inline;">
+                    <input type="hidden" name="continuar" value="true" />
+                    <button type="submit" class="btn btn-danger">Sí, cancelar y continuar</button>
+                </form>
+                <form method="post" asp-page-handler="Confirmar" style="display:inline; margin-left:10px;">
+                    <input type="hidden" name="continuar" value="false" />
+                    <button type="button" class="btn btn-secondary" onclick=" cerrarModalBandera()">No, mantener la actual</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
 
 
     <!-- Formulario oculto para agregar proyecto -->
@@ -161,8 +180,7 @@
                     alert("@TempData["MensajeError"]");
                 </script>
             }
-        </div>
-
+    
         <div class="sidebar" id="sidebar">
 
             <form asp-page-handler="ImportarArchivos" method="post" enctype="multipart/form-data">

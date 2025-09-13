@@ -10,6 +10,7 @@ namespace AlvitecOptimizador.Services
 {
     public class ServicioOptimizador
     {
+
         public List<UbicacionCorte> OptimizarCortesEnLaminas(
       List<Lamina> laminas,
       List<Corte> cortes,
@@ -80,7 +81,7 @@ namespace AlvitecOptimizador.Services
                     {
                         var candidato = pendientesSim
                             .SelectMany(corte =>
-                                ObtenerOrientaciones(corte, permitirRotacion)
+                                ObtenerOrientaciones(corte, permitirRotacion )
                                 .SelectMany(ori => GenerarOpciones(freeRects, corte, ori)))
                             .Where(o => o.Rect.Width > 0 && o.Rect.Height > 0)
                             .Select(o => new
@@ -151,11 +152,29 @@ namespace AlvitecOptimizador.Services
             return resultado;
         }
 
+        ////private int CalcularPuntaje(dynamic o)
+        ////{
+        ////    int dw = o.FreeRect.Width - o.Rect.Width;
+        ////    int dh = o.FreeRect.Height - o.Rect.Height;
+        ////    return Math.Min(dw, dh);
+        ////}
         private int CalcularPuntaje(dynamic o)
         {
             int dw = o.FreeRect.Width - o.Rect.Width;
             int dh = o.FreeRect.Height - o.Rect.Height;
-            return Math.Min(dw, dh);
+
+            // Huecos: mientras más chicos mejor
+            int espacio = dw + dh;
+
+            // Premiar alineación con los bordes del rectángulo libre
+            int alineacion = 0;
+            if (o.Rect.Left == o.FreeRect.Left || o.Rect.Right == o.FreeRect.Right)
+                alineacion -= 2; // mejor alineado en horizontal
+            if (o.Rect.Top == o.FreeRect.Top || o.Rect.Bottom == o.FreeRect.Bottom)
+                alineacion -= 2; // mejor alineado en vertical
+
+            // Combinar: espacio desperdiciado + bonificación por alineación
+            return espacio + alineacion;
         }
 
         private IEnumerable<dynamic> GenerarOpciones(
@@ -174,10 +193,10 @@ namespace AlvitecOptimizador.Services
         }
 
         private List<Rectangle> DividirRectangulosLibres(
-     List<Rectangle> freeRects,
-     Rectangle colocado,
-     SortedSet<int> lineasVerticales,
-     SortedSet<int> lineasHorizontales)
+    List<Rectangle> freeRects,
+    Rectangle colocado,
+    SortedSet<int> lineasVerticales,
+    SortedSet<int> lineasHorizontales)
         {
             var nuevos = new List<Rectangle>();
 
@@ -186,85 +205,369 @@ namespace AlvitecOptimizador.Services
                 if (!fr.IntersectsWith(colocado))
                 {
                     nuevos.Add(fr);
+                    continue;
                 }
-                else
+
+                // Intersección entre el rect libre y el colocado (área ocupada)
+                var inter = Rectangle.Intersect(fr, colocado);
+                if (inter.IsEmpty)
                 {
-                    if (colocado.Left > fr.Left)
-                        nuevos.Add(new Rectangle(fr.Left, fr.Top, colocado.Left - fr.Left, fr.Height));
+                    nuevos.Add(fr);
+                    continue;
+                }
 
-                    if (fr.Right > colocado.Right)
-                        nuevos.Add(new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, fr.Height));
+                // Cortes verticales: fr.Left | inter.Left | inter.Right | fr.Right
+                int[] xs = new int[] { fr.Left, inter.Left, inter.Right, fr.Right };
+                // Cortes horizontales: fr.Top | inter.Top | inter.Bottom | fr.Bottom
+                int[] ys = new int[] { fr.Top, inter.Top, inter.Bottom, fr.Bottom };
 
-                    if (colocado.Top > fr.Top)
+                // Recorremos la malla 3x3 y añadimos todas las celdas excepto la central (i==1 && j==1)
+                for (int ix = 0; ix < 3; ix++)
+                {
+                    for (int iy = 0; iy < 3; iy++)
                     {
-                        int x1 = Math.Max(fr.Left, colocado.Left);
-                        int x2 = Math.Min(fr.Right, colocado.Right);
-                        nuevos.Add(new Rectangle(x1, fr.Top, x2 - x1, colocado.Top - fr.Top));
-                    }
+                        if (ix == 1 && iy == 1) // ésta es la intersección (ocupada)
+                            continue;
 
-                    if (fr.Bottom > colocado.Bottom)
-                    {
-                        int x1 = Math.Max(fr.Left, colocado.Left);
-                        int x2 = Math.Min(fr.Right, colocado.Right);
-                        nuevos.Add(new Rectangle(x1, colocado.Bottom, x2 - x1, fr.Bottom - colocado.Bottom));
+                        int x = xs[ix];
+                        int y = ys[iy];
+                        int w = xs[ix + 1] - xs[ix];
+                        int h = ys[iy + 1] - ys[iy];
+
+                        if (w > 0 && h > 0)
+                            nuevos.Add(new Rectangle(x, y, w, h));
                     }
                 }
             }
 
-            return nuevos
-                .Where(r => r.Width > 0 && r.Height > 0)
-                .ToList();
+            // Registrar líneas generadas por el colocado
+            lineasVerticales.Add(colocado.Left);
+            lineasVerticales.Add(colocado.Right);
+            lineasHorizontales.Add(colocado.Top);
+            lineasHorizontales.Add(colocado.Bottom);
+
+            // Usas tu función existente para fusionar y limpiar
+            return FusionarYLimpiar(nuevos);
         }
 
+
+        // private List<Rectangle> DividirRectangulosLibres(
+        //List<Rectangle> freeRects,
+        //Rectangle colocado,
+        //SortedSet<int> lineasV,
+        //SortedSet<int> lineasH)
+        // {
+        //     var nuevos = new List<Rectangle>();
+
+        //     foreach (var fr in freeRects)
+        //     {
+        //         if (!fr.IntersectsWith(colocado))
+        //         {
+        //             nuevos.Add(fr);
+        //             continue;
+        //         }
+
+        //         // División en los 4 lados
+        //         if (colocado.Left > fr.Left)
+        //             nuevos.Add(new Rectangle(fr.Left, fr.Top, colocado.Left - fr.Left, fr.Height));
+
+        //         if (fr.Right > colocado.Right)
+        //             nuevos.Add(new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, fr.Height));
+
+        //         if (colocado.Top > fr.Top)
+        //         {
+        //             int x1 = Math.Max(fr.Left, colocado.Left);
+        //             int x2 = Math.Min(fr.Right, colocado.Right);
+        //             nuevos.Add(new Rectangle(x1, fr.Top, x2 - x1, colocado.Top - fr.Top));
+        //         }
+
+        //         if (fr.Bottom > colocado.Bottom)
+        //         {
+        //             int x1 = Math.Max(fr.Left, colocado.Left);
+        //             int x2 = Math.Min(fr.Right, colocado.Right);
+        //             nuevos.Add(new Rectangle(x1, colocado.Bottom, x2 - x1, fr.Bottom - colocado.Bottom));
+        //         }
+
+        //         // Corte guillotina (opcional: solo derecha/abajo pegados al corte)
+        //         if (colocado.Right < fr.Right)
+        //             nuevos.Add(new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, colocado.Height));
+
+        //         if (colocado.Bottom < fr.Bottom)
+        //             nuevos.Add(new Rectangle(fr.Left, colocado.Bottom, fr.Width, fr.Bottom - colocado.Bottom));
+        //     }
+
+        //     // Actualizar líneas de referencia
+        //     lineasV.Add(colocado.Left);
+        //     lineasV.Add(colocado.Right);
+        //     lineasH.Add(colocado.Top);
+        //     lineasH.Add(colocado.Bottom);
+
+        //     return FusionarYLimpiar(nuevos);
+        // }
+
+        //private List<Rectangle> DividirRectangulosLibres(
+        //List<Rectangle> freeRects,
+        //Rectangle colocado,
+        //SortedSet<int> lineasV,
+        //SortedSet<int> lineasH)
+        //{
+        //    var nuevos = new List<Rectangle>();
+
+        //    foreach (var fr in freeRects)
+        //    {
+        //        if (!fr.IntersectsWith(colocado))
+        //        {
+        //            nuevos.Add(fr);
+        //            continue;
+        //        }
+
+        //        Solo derecha y abajo, pegado al corte
+        //        if (colocado.Right < fr.Right)
+        //            nuevos.Add(new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, colocado.Height));
+
+        //        if (colocado.Bottom < fr.Bottom)
+        //            nuevos.Add(new Rectangle(fr.Left, colocado.Bottom, fr.Width, fr.Bottom - colocado.Bottom));
+        //    }
+
+        //    Actualizar líneas
+        //    lineasV.Add(colocado.Left);
+        //    lineasV.Add(colocado.Right);
+        //    lineasH.Add(colocado.Top);
+        //    lineasH.Add(colocado.Bottom);
+
+        //    return FusionarYLimpiar(nuevos);
+        //}
+        //private List<Rectangle> DividirRectangulosLibres(
+        //List<Rectangle> freeRects,
+        //Rectangle colocado,
+        //SortedSet<int> lineasVerticales,
+        //SortedSet<int> lineasHorizontales)
+        //{
+        //    var nuevos = new List<Rectangle>();
+
+        //    foreach (var fr in freeRects)
+        //    {
+        //        // si no intersecta, lo conservamos
+        //        if (!fr.IntersectsWith(colocado))
+        //        {
+        //            nuevos.Add(fr);
+        //            continue;
+        //        }
+
+        //        // izquierda (llena la altura del freeRect)
+        //        if (colocado.Left > fr.Left)
+        //        {
+        //            var left = new Rectangle(fr.Left, fr.Top, colocado.Left - fr.Left, fr.Height);
+        //            left = Rectangle.Intersect(left, fr);
+        //            if (left.Width > 0 && left.Height > 0) nuevos.Add(left);
+        //        }
+
+        //        // derecha (llena la altura del freeRect)
+        //        if (fr.Right > colocado.Right)
+        //        {
+        //            var right = new Rectangle(colocado.Right, fr.Top, fr.Right - colocado.Right, fr.Height);
+        //            right = Rectangle.Intersect(right, fr);
+        //            if (right.Width > 0 && right.Height > 0) nuevos.Add(right);
+        //        }
+
+        //        // franja superior dentro de la proyección horizontal del colocado
+        //        if (colocado.Top > fr.Top)
+        //        {
+        //            int x1 = Math.Max(fr.Left, colocado.Left);
+        //            int x2 = Math.Min(fr.Right, colocado.Right);
+        //            int w = x2 - x1;
+        //            int h = colocado.Top - fr.Top;
+        //            if (w > 0 && h > 0)
+        //            {
+        //                var top = new Rectangle(x1, fr.Top, w, h);
+        //                top = Rectangle.Intersect(top, fr);
+        //                if (top.Width > 0 && top.Height > 0) nuevos.Add(top);
+        //            }
+        //        }
+
+        //        // franja inferior dentro de la proyección horizontal del colocado
+        //        if (fr.Bottom > colocado.Bottom)
+        //        {
+        //            int x1 = Math.Max(fr.Left, colocado.Left);
+        //            int x2 = Math.Min(fr.Right, colocado.Right);
+        //            int w = x2 - x1;
+        //            int h = fr.Bottom - colocado.Bottom;
+        //            if (w > 0 && h > 0)
+        //            {
+        //                var bottom = new Rectangle(x1, colocado.Bottom, w, h);
+        //                bottom = Rectangle.Intersect(bottom, fr);
+        //                if (bottom.Width > 0 && bottom.Height > 0) nuevos.Add(bottom);
+        //            }
+        //        }
+        //    }
+
+        //    // actualizar líneas guía
+        //    lineasVerticales.Add(colocado.Left);
+        //    lineasVerticales.Add(colocado.Right);
+        //    lineasHorizontales.Add(colocado.Top);
+        //    lineasHorizontales.Add(colocado.Bottom);
+
+        //    // limpiar/fusionar y devolver (elimina duplicados, contenidos e "islas" pequeñas)
+        //    return FusionarYLimpiar(nuevos.Where(r => r.Width > 0 && r.Height > 0).ToList());
+        //}
 
 
         private List<Rectangle> FusionarYLimpiar(List<Rectangle> rects)
         {
+            // 1. Filtrar inválidos y normalizar
+            rects = rects
+                .Where(r => r.Width > 0 && r.Height > 0)
+                .Distinct()
+                .ToList();
+
+            // 2. Eliminar rectángulos contenidos dentro de otros
+            for (int i = 0; i < rects.Count; i++)
+            {
+                for (int j = rects.Count - 1; j > i; j--)
+                {
+                    if (rects[i].Contains(rects[j]))
+                        rects.RemoveAt(j);
+                    else if (rects[j].Contains(rects[i]))
+                    {
+                        rects.RemoveAt(i);
+                        i--;
+                        break;
+                    }
+                }
+            }
+
+            // 3. Fusionar mientras sea posible
             bool fusion;
             do
             {
                 fusion = false;
-                for (int i = 0; i < rects.Count; i++)
+                for (int i = 0; i < rects.Count && !fusion; i++)
                 {
                     for (int j = i + 1; j < rects.Count; j++)
                     {
                         var a = rects[i];
                         var b = rects[j];
-                        if (a.Top == b.Top && a.Height == b.Height && (a.Right == b.Left || b.Right == a.Left))
+
+                        // Fusión horizontal
+                        if (a.Top == b.Top && a.Height == b.Height)
                         {
-                            rects[i] = Rectangle.Union(a, b);
-                            rects.RemoveAt(j);
-                            fusion = true;
-                            break;
+                            if (a.Right == b.Left || b.Right == a.Left)
+                            {
+                                rects[i] = Rectangle.Union(a, b);
+                                rects.RemoveAt(j);
+                                fusion = true;
+                                break;
+                            }
                         }
-                        if (a.Left == b.Left && a.Width == b.Width && (a.Bottom == b.Top || b.Bottom == a.Top))
+
+                        // Fusión vertical
+                        if (a.Left == b.Left && a.Width == b.Width)
                         {
-                            rects[i] = Rectangle.Union(a, b);
-                            rects.RemoveAt(j);
-                            fusion = true;
-                            break;
+                            if (a.Bottom == b.Top || b.Bottom == a.Top)
+                            {
+                                rects[i] = Rectangle.Union(a, b);
+                                rects.RemoveAt(j);
+                                fusion = true;
+                                break;
+                            }
                         }
                     }
-                    if (fusion) break;
                 }
             } while (fusion);
 
-            for (int i = 0; i < rects.Count; i++)
-                for (int j = rects.Count - 1; j > i; j--)
-                    if (rects[i].Contains(rects[j]) || rects[j].Contains(rects[i]))
-                        rects.RemoveAt(j);
-
-            return rects.Where(r => r.Width > 0 && r.Height > 0).ToList();
+            return rects;
         }
 
-        private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(
+        //    Corte corte,
+        //    bool permitirRotacion,
+        //    IEnumerable<Rectangle> freeRects = null)
+        //{
+        //    var baseList = new List<(int W, int H)>();
+        //    baseList.Add((corte.Ancho, corte.Alto));
+
+        //    if (permitirRotacion && corte.Ancho != corte.Alto)
+        //        baseList.Add((corte.Alto, corte.Ancho));
+
+        //    // Quitar duplicados (por si Ancho==Alto u otro caso)
+        //    var distinct = baseList
+        //        .Distinct()
+        //        // Orden: intentar primero orientaciones con mayor lado mayor (mejor ajuste)
+        //        .OrderByDescending(x => Math.Max(x.W, x.H))
+        //        .ThenByDescending(x => x.W * x.H)
+        //        .ToList();
+
+        //    // Si nos pasaron freeRects, filtrar orientaciones que no caben en ninguno
+        //    if (freeRects != null)
+        //    {
+        //        var frs = freeRects.ToList();
+        //        distinct = distinct
+        //            .Where(o => frs.Any(fr => o.W <= fr.Width && o.H <= fr.Height))
+        //            .ToList();
+        //    }
+
+        //    foreach (var d in distinct)
+        //        yield return (d.W, d.H);
+        //}
+
+
+        //private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //{
+        //    yield return (corte.Ancho, corte.Alto);
+        //    if (permitirRotacion && corte.Ancho != corte.Alto)
+        //        yield return (corte.Alto, corte.Ancho);
+        //}
+        //private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //{
+        //    if (corte == null) throw new ArgumentNullException(nameof(corte));
+        //    if (corte.Ancho <= 0 || corte.Alto <= 0)
+        //        throw new ArgumentException("Ancho y Alto del corte deben ser mayores que 0.", nameof(corte));
+
+        //    // Primera: orientación original (siempre)
+        //    yield return (corte.Ancho, corte.Alto);
+
+        //    // Segunda: orientación rotada (solo si se permite y no es cuadrado)
+        //    if (permitirRotacion && corte.Ancho != corte.Alto)
+        //        yield return (corte.Alto, corte.Ancho);
+        //}
+
+
+
+        //private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //{
+        //    yield return (corte.Ancho, corte.Alto);
+        //    if (permitirRotacion && corte.Ancho != corte.Alto)
+        //        yield return (corte.Alto, corte.Ancho);
+        //}
+
+        //private IEnumerable<(int Ancho, int Alto)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //{ yield return (corte.Ancho, corte.Alto); if (permitirRotacion && corte.Ancho != corte.Alto) { if (corte.Alto > corte.Ancho) yield return (corte.Alto, corte.Ancho); } }
+
+        //private IEnumerable<(int Width, int Height)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
+        //{
+        //    if (corte == null)
+        //        throw new ArgumentNullException(nameof(corte));
+        //    if (corte.Ancho <= 0 || corte.Alto <= 0)
+        //        throw new ArgumentException("Ancho y Alto del corte deben ser mayores que 0.", nameof(corte));
+
+        //    // Siempre la orientación original primero
+        //    yield return (corte.Ancho, corte.Alto);
+
+        //    // Solo devolver la rotada si está permitida, no es cuadrado,
+        //    // y el alto es mayor al ancho (ej: corte "parado").
+        //    if (permitirRotacion && corte.Ancho != corte.Alto && corte.Alto > corte.Ancho)
+        //        yield return (corte.Alto, corte.Ancho);
+        //}
+
+        private IEnumerable<(int Ancho, int Alto)> ObtenerOrientaciones(Corte corte, bool permitirRotacion)
         {
+            // Siempre probar la orientación original
             yield return (corte.Ancho, corte.Alto);
-            if (permitirRotacion && corte.Ancho != corte.Alto)
+
+            // Si se permite, también probar rotación (incluso en cuadrados)
+            if (permitirRotacion)
                 yield return (corte.Alto, corte.Ancho);
         }
-
-       
 
     }
 
