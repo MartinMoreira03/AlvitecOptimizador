@@ -1,7 +1,18 @@
-﻿/* Contenedor del canvas: ocupa el ancho completo disponible, con algo de padding */
+﻿/* ==============================
+   estilos-optimizador.css
+   Versión limpia y consolidada
+   - Se eliminan duplicados
+   - Variables CSS para anchos/alturas comunes
+   - Media queries consolidados (móvil)
+   - Correcciones de z-index y posicionamiento para evitar solapamientos
+   - Comentarios para facilitar personalización
+   ============================== */
+
 :root {
     --sidebar-width: 300px;
     --topbar-height: 50px;
+    --panel-width: 420px; /* ancho del panel derecho */
+    --gutter: 20px;
 }
 
 /* ==========================================
@@ -12,347 +23,62 @@
 }
 
 /* ==========================================
-   Canvas y modal
+   Layout general
    ========================================== */
+body {
+    margin: 0;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
 
+/* ==========================================
+   Main content: ocupa el espacio sobrante
+   ========================================== */
+.main-content {
+    position: absolute;
+    top: var(--topbar-height);
+    left: var(--sidebar-width);
+    right: var(--panel-width);
+    bottom: 0;
+    overflow: auto;
+    padding: var(--gutter);
+}
+
+/* Si no hay sidebar/panel, utilidades */
+.main-content--no-sidebar {
+    left: 0;
+}
+
+.main-content--no-panel {
+    right: 0;
+}
+
+/* Contenedor del canvas ocupa todo el main-content */
 .canvas-container {
-  width: 90vw;
-  max-height: 90vh;
-  overflow: auto;
-  border: 2px solid #ccc;
-  padding: 10px;
-  box-sizing: border-box;
-
-  /* Ajusta este valor para desplazar más o menos a la derecha */
-  margin-left: 20px;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    overflow: auto;
+    border: 2px solid #ccc;
+    padding: 10px;
+    background: #fff;
+    border-radius: 6px;
+    box-sizing: border-box;
 }
 
 .lamina-canvas {
-  width: 100%;
-  height: auto;
-  background-color: #f9f9f9;
-  display: block;
-  /* Hemos eliminado margin: 0 auto para que no se centre */
-}
-.lamina-canvas-container {
-    margin-left: 130px; /* ajústalo a tu gusto */
-}
-/* Si quieres empujar TODO el main-content un poco más a la derecha, añade: */
-.main-content {
-  padding-top: var(--topbar-height);
-  margin-left: calc(var(--sidebar-width) + 20px);
-  transition: margin-left 0.3s ease;
-}
-/*modal geeral*/
-.modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.6);
-    z-index: 1300;
-    overflow-y: auto;
-    padding: 1rem 0.5rem; /* menos padding */
-    transition: opacity 0.3s ease;
-}
-
-    /* Mostrar modal */
-    .modal.show {
-        display: block;
-        opacity: 1;
-    }
-
-/* Contenido modal */
-.modal-content {
-    background-color: #fff;
-    max-width: 700px;
-    margin: 0 auto;
-    padding: 1rem 1.5rem; /* menos padding */
-    border-radius: 10px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-    position: relative;
-}
-
-/* Botón cerrar */
-.close {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    background: transparent;
-    border: none;
-    font-size: 2rem;
-    font-weight: bold;
-    color: #333;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-
-    .close:hover,
-    .close:focus {
-        color: #007acc;
-        outline: none;
-    }
-
-/* Título */
-.modal-content h2 {
-    margin-top: 0;
-    margin-bottom: 0.5rem; /* menos espacio inferior */
-    font-weight: 700;
-    color: #222;
-    font-size: 1.5rem; /* ligeramente menor */
-    text-align: center;
-}
-
-/* Buscador */
-#buscarProyecto {
+    width: 100%;
+    height: auto;
+    background-color: #f9f9f9;
     display: block;
-    width: 100%;
-    max-width: 300px;
-    margin: 0 auto 1rem auto;
-    padding: 0.4rem 0.8rem;
-    font-size: 0.9rem;
-    border: 1.5px solid #ddd;
-    border-radius: 5px;
-    transition: border-color 0.2s ease;
 }
 
-    #buscarProyecto:focus {
-        outline: none;
-        border-color: #007acc;
-        box-shadow: 0 0 4px rgba(0, 122, 204, 0.5);
-    }
-
-/* Tabla proyectos */
-.tabla-proyectos {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+.lamina-canvas-container {
+    max-width: 100%;
 }
 
-    .tabla-proyectos th,
-    .tabla-proyectos td {
-        padding: 0.25rem 0.5rem; /* menos padding */
-        border-bottom: 1px solid #eee;
-        text-align: left;
-        vertical-align: middle;
-        font-size: 0.85rem; /* más pequeño */
-        line-height: 1.1; /* más compacto */
-    }
-
-    .tabla-proyectos thead th {
-        font-weight: 600;
-    }
-
-    .tabla-proyectos tbody tr:hover {
-        background-color: #f5faff;
-    }
-
-/* Acciones botones */
-.acciones {
-    display: flex;
-    gap: 0.15rem; /* menos espacio entre botones */
-    flex-wrap: wrap;
-    justify-content: center;
-}
-
-    .acciones form,
-    .acciones button {
-        margin: 0;
-        padding: 0.2rem 0.4rem; /* botones más pequeños */
-        font-size: 0.8rem;
-        min-width: 65px; /* ancho reducido */
-    }
-
-/* Botones estandar */
-.btn {
-    font-size: 0.85rem;
-    padding: 0.3rem 0.6rem;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-    color: #fff;
-    user-select: none;
-    min-width: 70px;
-    text-align: center;
-}
-
-/* Botones primarios */
-.btn-primary {
-    background-color: #007acc;
-}
-
-    .btn-primary:hover,
-    .btn-primary:focus {
-        background-color: #005fa3;
-        outline: none;
-    }
-
-/* Botones secundarios */
-.btn-secondary {
-    background-color: #6c757d;
-}
-
-    .btn-secondary:hover,
-    .btn-secondary:focus {
-        background-color: #5a6268;
-        outline: none;
-    }
-
-/* Botones de peligro */
-.btn-danger {
-    background-color: #dc3545;
-}
-
-    .btn-danger:hover,
-    .btn-danger:focus {
-        background-color: #c82333;
-        outline: none;
-    }
-
-/* Texto oculto */
-.sr-only {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    border: 0 !important;
-}
-
-.close {
-    float: right;
-    font-size: 28px;
-    cursor: pointer;
-}
-/* 
-   Sidebar Menu Izquierdo
-   */
-.sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: var(--sidebar-width);
-    height: 100vh;
-    background-color: #fff;
-    border-right: 1px solid #ddd;
-    padding: 20px;
-    box-shadow: 2px 0 8px rgba(0,0,0,0.05);
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    z-index: 1000;
-    overflow-y: auto;
-}
-
-    .sidebar h2 {
-        margin-top: 0;
-        font-size: 18px;
-        color: #000;
-    }
-
-    .sidebar h3 {
-        border-bottom: 1px solid #eee;
-        padding-bottom: 5px;
-        margin-top: 15px;
-        font-size: 15px;
-        color: #000;
-    }
-
-    .sidebar button {
-        display: block;
-        width: 100%;
-        margin: 4px 0;
-        padding: 6px 10px;
-        font-size: 13px;
-        background-color: #007acc;
-        color: #fff;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
-
-        .sidebar button:hover {
-            background-color: #005fa3;
-        }
-
-    .sidebar .secondary-button {
-        background-color: #f0f0f0;
-        color: #000;
-        border: 1px solid #ccc;
-    }
-
-        .sidebar .secondary-button:hover {
-            background-color: #e0e0e0;
-        }
-
-    .sidebar table {
-        width: 100%;
-        margin-bottom: 10px;
-        border-collapse: collapse;
-    }
-
-    .sidebar th {
-        text-align: left;
-        font-size: 12px;
-        color: #333;
-    }
-
-    .sidebar td {
-        padding: 3px 0;
-    }
-
-    .sidebar input[type="number"] {
-        width: 100%;
-        padding: 4px 5px;
-        border: 1px solid #ccc;
-        border-radius: 3px;
-        font-size: 13px;
-    }
-#toggleSidebarBtn {
-    display: none; /* se mostrará solo en móvil */
-    position: fixed;
-    top: 10px;
-    left: 10px;
-    z-index: 1100;
-    background-color: #007acc;
-    color: #fff;
-    border: none;
-    padding: 8px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-}
-
-/* En móviles */
-@media (max-width: 768px) {
-    .sidebar {
-        position: fixed; /* para que se superponga al contenido */
-        top: var(--topbar-height); /* arranca debajo del top-bar */
-        left: 0;
-        width: 100%; /* ocupa todo el ancho */
-        height: calc(100vh - var(--topbar-height)); /* se ajusta */
-        border-right: none;
-        border-top: 1px solid #ddd;
-        box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
-        /* 👇 estado inicial oculto */
-        transform: translateX(-100%);
-       
-    }
-
-        .sidebar.show {
-            transform: translateX(0); /* visible */
-        }
-
-    #toggleSidebarBtn {
-        display: block;
-    }
-}
-
-/* 
-   Top-bar Menu de arriba */
-/* ==========================
-   Top Bar Escritorio (PC)
-   ========================== */
+/* ==========================================
+   Top-bar (encima siempre) y controles
+   ========================================== */
 .top-bar {
     position: fixed;
     top: 0;
@@ -362,21 +88,17 @@
     background-color: #fff;
     border-bottom: 1px solid #ddd;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     padding: 0 20px;
     box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    z-index: 1100;
+    z-index: 1400;
 }
 
-.top-bar-left {
-    display: flex;
-    gap: 8px;
-}
-
+.top-bar-left,
 .top-bar-right {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
 }
 
@@ -392,38 +114,20 @@
     transition: background-color 0.2s;
 }
 
-    .top-bar button:hover,
-    .top-bar summary:hover {
-        background-color: #005fa3;
-    }
-
     .top-bar button.secondary-button {
         background-color: #f0f0f0;
         color: #000;
         border: 1px solid #ccc;
     }
 
-        .top-bar button.secondary-button:hover {
-            background-color: #e0e0e0;
-        }
-
     .top-bar button.optimizar-button {
         background-color: #28a745;
     }
-
-        .top-bar button.optimizar-button:hover {
-            background-color: #218838;
-        }
 
     .top-bar button.limpiar-button {
         background-color: #dc3545;
     }
 
-        .top-bar button.limpiar-button:hover {
-            background-color: #c82333;
-        }
-
-/* Detalles desplegables */
 .top-bar details {
     position: relative;
 }
@@ -434,15 +138,14 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        cursor: pointer; /* importante para que se vea clickeable */
     }
 
-        .top-bar details summary::-webkit-details-marker {
-            display: none;
-        }
+    
 
     .top-bar details[open] > div {
         position: absolute;
-        top: 100%;
+        top: 100%; /* justo debajo del summary */
         left: 0;
         background: #fff;
         border: 1px solid #ccc;
@@ -451,7 +154,7 @@
         box-shadow: 0 4px 8px rgba(0,0,0,0.1);
         display: flex;
         flex-direction: column;
-        z-index: 1200;
+    
     }
 
     .top-bar details > div button {
@@ -460,49 +163,285 @@
         background-color: #007acc;
         color: #fff;
         border-radius: 3px;
+        border: none;
+        cursor: pointer;
     }
 
         .top-bar details > div button:hover {
             background-color: #005fa3;
         }
 
+/* ==========================================
+   Sidebar izquierdo
+   ========================================== */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background-color: #fff;
+    border-right: 1px solid #ddd;
+    padding: 20px;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+    z-index: 1000;
+    overflow-y: auto;
+}
 
-/* ==========================
-   Responsivo (Móviles)
-   ========================== */
+    .sidebar h2 {
+        margin-top: 0;
+        font-size: 18px;
+        color: #000;
+    }
+
+    .sidebar h3 {
+        border-bottom: 1px solid #eee;
+        padding-bottom: 5px;
+        margin-top: 15px;
+        font-size: 15px;
+    }
+
+    .sidebar button {
+        display: block;
+        width: 100%;
+        margin: 6px 0;
+        padding: 6px 10px;
+        font-size: 13px;
+        border-radius: 4px;
+    }
+
+    .sidebar .secondary-button {
+        background-color: #f0f0f0;
+        color: #000;
+        border: 1px solid #ccc;
+    }
+
+/* toggle para móvil */
+#toggleSidebarBtn {
+    display: none;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 1400;
+    background-color: #007acc;
+    color: #fff;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* ==========================================
+   Paneles derecha
+   ========================================== */
+#cortes-no-ubicados,
+.panel-reporte {
+    position: fixed;
+    top: var(--topbar-height);
+    right: 0;
+    width: var(--panel-width);
+    height: calc(100vh - var(--topbar-height));
+    background-color: #fff;
+    border-left: 1px solid #ddd;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
+    padding: 1rem;
+    overflow-y: auto;
+    transform: translateX(0);
+    transition: transform 0.3s ease, opacity 0.25s ease;
+}
+
+/* Cortes no ubicados siempre arriba de panel-reporte */
+#cortes-no-ubicados {
+    display: none; /* se muestra solo si hay cortes */
+    transform: translateX(100%);
+    z-index: 1400; /* mayor que panel-reporte */
+}
+
+    #cortes-no-ubicados.show {
+        display: block;
+        transform: translateX(0);
+    }
+
+/* Panel de reportes por debajo */
+.panel-reporte {
+    z-index: 1300;
+}
+
+/* ==========================================
+   Modal general
+   ========================================== */
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    z-index: 1600;
+    overflow-y: auto;
+    padding: 1rem 0.5rem;
+    transition: opacity 0.3s ease;
+}
+
+    .modal.show {
+        display: block;
+        opacity: 1;
+    }
+
+.modal-content {
+    background-color: #fff;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 1rem 1.5rem;
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    position: relative;
+}
+
+.close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: transparent;
+    border: none;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #333;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+    .close:hover,
+    .close:focus {
+        color: #007acc;
+    }
+
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    border: 0 !important;
+}
+
+.modal-content h2 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+    color: #222;
+    font-size: 1.5rem;
+    text-align: center;
+}
+
+#buscarProyecto {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin: 0 auto 1rem auto;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.9rem;
+    border: 1.5px solid #ddd;
+    border-radius: 5px;
+}
+
+    #buscarProyecto:focus {
+        outline: none;
+        border-color: #007acc;
+        box-shadow: 0 0 4px rgba(0,122,204,0.5);
+    }
+
+.tabla-proyectos {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .tabla-proyectos th, .tabla-proyectos td {
+        padding: 0.25rem 0.5rem;
+        border-bottom: 1px solid #eee;
+        text-align: left;
+        vertical-align: middle;
+        font-size: 0.85rem;
+        line-height: 1.1;
+    }
+
+    .tabla-proyectos thead th {
+        font-weight: 600;
+    }
+
+    .tabla-proyectos tbody tr:hover {
+        background-color: #f5faff;
+    }
+
+.acciones {
+    display: flex;
+    gap: 0.15rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+    .acciones form, .acciones button {
+        margin: 0;
+        padding: 0.2rem 0.4rem;
+        font-size: 0.8rem;
+        min-width: 65px;
+    }
+
+.btn {
+    font-size: 0.85rem;
+    padding: 0.3rem 0.6rem;
+    border: none;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    min-width: 70px;
+    text-align: center;
+}
+
+.btn-primary {
+    background-color: #007acc;
+}
+
+    .btn-primary:hover, .btn-primary:focus {
+        background-color: #005fa3;
+    }
+
+.btn-secondary {
+    background-color: #6c757d;
+}
+
+    .btn-secondary:hover, .btn-secondary:focus {
+        background-color: #5a6268;
+    }
+
+.btn-danger {
+    background-color: #dc3545;
+}
+
+    .btn-danger:hover, .btn-danger:focus {
+        background-color: #c82333;
+    }
+
+/* ==========================================
+   Ajustes responsivos
+   ========================================== */
 @media (max-width: 768px) {
     .top-bar {
-        left: 0; /* ocupa todo el ancho */
+        left: 0;
         width: 100%;
-        height: auto; /* ya no fijo */
+        height: auto;
         flex-direction: column;
         align-items: flex-start;
         padding: 10px;
+        z-index: 1400;
     }
 
-    .top-bar-left,
-    .top-bar-right {
+    .top-bar-left, .top-bar-right {
         width: 100%;
         flex-wrap: wrap;
         justify-content: center;
         gap: 10px;
-        margin-bottom: 10px;
-    }
-
-    .top-bar-right {
-        justify-content: space-around;
-    }
-
-    /* Ocultar solo el formulario largo */
-    .top-bar .top-bar-left form {
-        display: none;
-    }
-
-    .top-bar button,
-    .top-bar summary {
-        flex-grow: 1;
-        font-size: 16px;
-        width: auto;
+        margin-bottom: 8px;
     }
 
     .top-bar details[open] > div {
@@ -519,103 +458,165 @@
     }
 
     #toggleSidebarBtn {
+        display: block;
         position: sticky;
         top: 10px;
         left: 10px;
-        z-index: 1000;
-    }
-}
-
-
-#cortes-no-ubicados {
-    position: fixed;
-    top: var(--topbar-height);
-    right: 0;
-    width: var(--sidebar-width);
-    height: calc(100vh - var(--topbar-height));
-    background-color: #fff;
-    border-left: 1px solid #ddd;
-    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
-    padding: 1rem;
-    overflow-y: auto;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    z-index: 1150;
-    display: none; /* oculto por defecto */
-    transition: transform 0.3s ease;
-    transform: translateX(100%); /* fuera de vista */
-}
-
-    #cortes-no-ubicados.show {
-        display: block;
-        transform: translateX(0);
     }
 
-    /* Título dentro del panel */
-    #cortes-no-ubicados h2 {
-        margin-top: 0;
-        font-size: 1.2rem;
-        color: #222;
-        border-bottom: 1px solid #eee;
-        padding-bottom: 0.5rem;
+    .sidebar {
+        top: var(--topbar-height);
+        left: 0;
+        width: 100%;
+        height: calc(100vh - var(--topbar-height));
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        z-index: 1400;
     }
 
-    /* Botón cerrar */
-    #cortes-no-ubicados .close {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-        background: transparent;
-        border: none;
-        font-size: 1.5rem;
-        color: #333;
-        cursor: pointer;
-        transition: color 0.2s ease;
-    }
-
-        #cortes-no-ubicados .close:hover,
-        #cortes-no-ubicados .close:focus {
-            color: #007acc;
-            outline: none;
+        .sidebar.show {
+            transform: translateX(0);
         }
 
-/* Lista de cortes no ubicados */
-.lista-cortes-no-ubicados {
-    margin-top: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-    .lista-cortes-no-ubicados .item-corte {
-        padding: 0.5rem;
-        background-color: #f9f9f9;
-        border: 1px solid #eee;
-        border-radius: 5px;
-        font-size: 0.9rem;
-        color: #333;
+    #cortes-no-ubicados, .panel-reporte {
+        top: calc(var(--topbar-height) + 130px); /* aumentar 30px desde el topbar */
+        right: 0;
+        width: 100%;
+        height: calc(100vh - var(--topbar-height) - 85px); /* restar el mismo extra para no salirse */
+        transform: translateY(0);
+        z-index: 1350;
     }
 
-.panel-reporte {
-    position: fixed;
-    top: var(--topbar-height);
-    right: 0;
-    width: 420px; /* ANCHO AUMENTADO */
-    height: calc(100vh - var(--topbar-height));
-    background-color: #fff;
-    border-left: 1px solid #ddd;
-    box-shadow: -2px 0 5px rgba(0,0,0,0.05);
-    padding: 1.2rem;
-    overflow-y: auto;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    z-index: 900;
-    display: block;
-    transition: transform 0.3s ease;
+    #cortes-no-ubicados {
+        display: block;
+        transform: translateX(100%);
+    }
+
+        #cortes-no-ubicados.show {
+            transform: translateX(0);
+        }
+
+    .main-content {
+        position: absolute; /* o relative si quieres que fluya con el layout */
+        top: calc(var(--topbar-height) + 175px); /* usar calc() para sumar */
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 8px;
+        overflow: auto; /* habilita scroll */
+    }
+
+    .canvas-container {
+        width: 100%;
+        margin: 8px auto;
+    }
 }
 
-    .panel-reporte h2 {
-        margin-top: 0;
-        font-size: 1.2rem;
-        color: #222;
-        border-bottom: 1px solid #eee;
-        padding-bottom: 0.5rem;
+/* ==========================================
+   Utilidades pequeñas
+   ========================================== */
+.hidden {
+    display: none !important;
+}
+
+.center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Botones restablecidos */
+.top-bar button, .top-bar summary, .sidebar button, .btn-primary {
+    background-color: #007acc;
+    color: #fff;
+    border: none;
+}
+
+    .top-bar button:hover, .top-bar summary:hover, .sidebar button:hover, .btn-primary:hover {
+        background-color: #005fa3;
+    }
+
+    .top-bar button.optimizar-button {
+        background-color: #28a745;
+        color: #fff;
+    }
+
+        .top-bar button.optimizar-button:hover {
+            background-color: #218838;
+        }
+
+    .top-bar button.limpiar-button, .btn-danger {
+        background-color: #dc3545;
+        color: #fff;
+    }
+
+        .top-bar button.limpiar-button:hover, .btn-danger:hover {
+            background-color: #c82333;
+        }
+
+    .sidebar .secondary-button, .top-bar button.secondary-button {
+        background-color: #f0f0f0;
+        color: #000;
+        border: 1px solid #ccc;
+    }
+
+        .sidebar .secondary-button:hover, .top-bar button.secondary-button:hover {
+            background-color: #e0e0e0;
+        }
+
+/* Inputs de cortes y láminas */
+.sidebar input[type="number"],
+.sidebar input[type="text"],
+.input-corte,
+.input-lamina,
+.small-input {
+    width: 100%;
+    max-width: 161px;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    font-size: 13px;
+}
+
+.small-input--xs {
+    max-width: 90px;
+}
+
+@media (max-width: 768px) {
+    .sidebar input[type="number"],
+    .sidebar input[type="text"],
+    .input-corte,
+    .input-lamina,
+    .small-input {
+        max-width: none;
+        width: calc(50% - 8px);
+        display: inline-block;
+        margin-right: 8px;
+        margin-bottom: 8px;
+    }
+
+    .sidebar .form-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
+
+/* Quitar flechas de inputs number */
+.sidebar input[type="number"],
+.input-corte,
+.input-lamina,
+.small-input {
+    -moz-appearance: textfield;
+}
+
+    .sidebar input[type="number"]::-webkit-outer-spin-button,
+    .sidebar input[type="number"]::-webkit-inner-spin-button,
+    .input-corte::-webkit-outer-spin-button,
+    .input-corte::-webkit-inner-spin-button,
+    .input-lamina::-webkit-outer-spin-button,
+    .input-lamina::-webkit-inner-spin-button,
+    .small-input::-webkit-outer-spin-button,
+    .small-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
     }

@@ -112,7 +112,6 @@ window.mostrarReporteDesperdicio = function () {
         const alto = +div.dataset.alto || 0;
         let ubicaciones = [];
         try { ubicaciones = JSON.parse(div.dataset.ubicaciones || '[]'); } catch (e) { ubicaciones = []; }
-
         const cantidad = parseInt(div.dataset.cantidad || '1', 10) || 1;
 
         const areaLamina = ancho * alto;
@@ -122,74 +121,51 @@ window.mostrarReporteDesperdicio = function () {
             return s + (w * h);
         }, 0);
         const desperdicioPorUna = areaLamina - areaUsadaPorUna;
-        const pctDesperdicio = areaLamina > 0 ? desperdicioPorUna / areaLamina * 100 : 0;
-        const pctUso = areaLamina > 0 ? areaUsadaPorUna / areaLamina * 100 : 0;
-
-        // acumular multiplicado por la cantidad de originales
         totalArea += areaLamina * cantidad;
         totalUsada += areaUsadaPorUna * cantidad;
         totalDesperdicio += desperdicioPorUna * cantidad;
         totalOriginalLaminas += cantidad;
 
-        rows.push({
-            index,
-            ancho, alto,
-            areaLamina, areaUsadaPorUna, desperdicioPorUna, pctUso, pctDesperdicio, cantidad
-        });
+        rows.push({ index, ancho, alto, areaLamina, areaUsadaPorUna, desperdicioPorUna, cantidad });
     });
 
     const pctTotalUso = totalArea > 0 ? totalUsada / totalArea * 100 : 0;
     const pctTotalDesperdicio = totalArea > 0 ? totalDesperdicio / totalArea * 100 : 0;
 
     let html = '';
+    html += `<div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3>Reporte de Desperdicio</h3>
+                <button onclick="cerrarReporte()" style="background:#e74c3c;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;">X</button>
+             </div>`;
     html += `<p><strong>Total láminas:</strong> ${totalOriginalLaminas.toLocaleString()}</p>`;
     html += `<p><strong>Total área:</strong> ${totalArea.toLocaleString()} u²</p>`;
     html += `<p><strong>Uso:</strong> ${totalUsada.toLocaleString()} u² (${pctTotalUso.toFixed(1)}%)</p>`;
     html += `<p><strong>Desperdicio:</strong> ${totalDesperdicio.toLocaleString()} u² (${pctTotalDesperdicio.toFixed(1)}%)</p>`;
     html += `<hr/>`;
-    html += `<table class="tabla-proyectos">`;
-    html += `<thead><tr><th>Lámina</th><th style="text-align:center;">Cantidad</th><th style="text-align:right;">% Uso</th><th style="text-align:right;">% Desperd.</th></tr></thead>`;
-    html += `<tbody>`;
+    html += `<table class="tabla-proyectos"><thead><tr><th>Lámina</th><th style="text-align:center;">Cantidad</th><th style="text-align:right;">% Uso</th><th style="text-align:right;">% Desperd.</th></tr></thead><tbody>`;
 
     rows.forEach(r => {
         html += `<tr data-index="${r.index}" style="cursor:pointer;" onclick="window.irALamina(${r.index})">`;
         html += `<td>Lámina ${r.index + 1} (${r.ancho}×${r.alto})</td>`;
         html += `<td style="text-align:center;">${r.cantidad}</td>`;
-        html += `<td style="text-align:right;">${r.pctUso.toFixed(1)}%</td>`;
-        html += `<td style="text-align:right;">${r.pctDesperdicio.toFixed(1)}%</td>`;
+        html += `<td style="text-align:right;">${((r.areaUsadaPorUna / r.areaLamina) * 100).toFixed(1)}%</td>`;
+        html += `<td style="text-align:right;">${((r.desperdicioPorUna / r.areaLamina) * 100).toFixed(1)}%</td>`;
         html += `</tr>`;
     });
 
     html += `</tbody></table>`;
 
     const cont = document.getElementById('contenidoReporte');
-    if (cont) cont.innerHTML = html;
-};
-
-// función para desplazarse o enfocarse en la lámina correspondiente
-// ahora usa índice en lugar de id
-window.irALamina = async function (index) {
-    const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
-    const divObjetivo = contenedores[index];
-    if (!divObjetivo) return;
-
-    // calcular la página
-    const itemsPorPagina = window.__itemsPorPagina || 10;
-    const paginaLamina = index >= 0 ? Math.floor(index / itemsPorPagina) : 0;
-
-    // cambiar la página si es necesario
-    if (window.__paginaActual !== paginaLamina && typeof window.actualizarVista === 'function') {
-        window.__paginaActual = paginaLamina;
-        await window.actualizarVista();
-    }
-
-    // mostrar y hacer scroll
-    divObjetivo.style.display = 'block';
-    const canvas = divObjetivo.querySelector('canvas');
-    if (canvas) {
-        canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        canvas.style.transition = 'box-shadow 0.5s';
-        canvas.style.boxShadow = '0 0 20px 5px red';
-        setTimeout(() => { canvas.style.boxShadow = ''; }, 1500);
+    if (cont) {
+        cont.innerHTML = html;
+        cont.parentElement.style.display = 'block'; // mostrar panel
     }
 };
+
+// Función para cerrar el reporte
+function cerrarReporte() {
+    const cont = document.getElementById('contenidoReporte');
+    if (cont) {
+        cont.parentElement.style.display = 'none';
+    }
+}

@@ -28,25 +28,30 @@
 </head>
 <body>
 
-    <div id="modalConfirmacion" class="modal @(TempData["OperacionPendiente"] != null ? "show" : "")">
-        <div class="modal-content">
-           
-            <h2>Operación en curso</h2>
-            <p>Ya hay una operación en curso. ¿Deseas cancelarla y ejecutar la nueva?</p>
+    <script>
+        var operacionEnCurso = @(Model.OperacionEnCurso.ToString().ToLower());
 
-            <div style="text-align:center; margin-top:1rem;">
-                <form method="post" asp-page-handler="Confirmar" style="display:inline;">
-                    <input type="hidden" name="continuar" value="true" />
-                    <button type="submit" class="btn btn-danger">Sí, cancelar y continuar</button>
-                </form>
-                <form method="post" asp-page-handler="Confirmar" style="display:inline; margin-left:10px;">
-                    <input type="hidden" name="continuar" value="false" />
-                    <button type="button" class="btn btn-secondary" onclick=" cerrarModalBandera()">No, mantener la actual</button>
-                </form>
-            </div>
-        </div>
-    </div>
+        function bloquearTodosLosBotones() {
+            document.querySelectorAll('button, input[type="button"], input[type="submit"], input[type="reset"]')
+                .forEach(function (btn) {
+                    btn.disabled = true;
+                    btn.style.opacity = "0.6";
+                    btn.style.cursor = "not-allowed";
+                });
+        }
 
+        document.addEventListener('DOMContentLoaded', function () {
+            if (operacionEnCurso) {
+                bloquearTodosLosBotones();
+            }
+
+            document.querySelectorAll('form').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    bloquearTodosLosBotones();
+                });
+            });
+        });
+    </script>
 
 
     <!-- Formulario oculto para agregar proyecto -->
@@ -351,7 +356,7 @@
             }
         </div>
         <aside id="panelReporte" class="panel-reporte">
-            <h2>Reporte de Desperdicio</h2>
+          
             <div id="contenidoReporte"></div>
         </aside>
 
