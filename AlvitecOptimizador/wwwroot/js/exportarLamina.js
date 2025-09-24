@@ -84,75 +84,87 @@ async function exportarPDF() {
     pdf.save("Cortes_Optimizacion.pdf");
     document.body.removeChild(overlay);
 }
-async function imprimirCortes() {
+function imprimirCortes() {
     const contenedores = document.querySelectorAll('.lamina-canvas-container');
     if (contenedores.length === 0) {
         alert("No hay resultados para imprimir.");
         return;
     }
 
-    // === Ancho fijo para impresión ===
     const anchoVisualFijo = 385; // px
 
-    const ventana = window.open('', '_blank');
-    ventana.document.write(`
+    const nuevaVentana = window.open('', '_blank');
+    if (!nuevaVentana) {
+        alert("No se pudo abrir la ventana de impresión (bloqueador de popups?).");
+        return;
+    }
+
+    const doc = nuevaVentana.document;
+    doc.open();
+    doc.write(`<!doctype html>
         <html>
         <head>
+            <meta charset="utf-8"/>
             <title>Imprimir Cortes</title>
             <style>
-                body {
-                    font-family: Arial, sans-serif;
-                    margin: 20px;
-                    text-align: center;
-                }
-                .lamina-canvas-container {
-                    margin-bottom: 30px;
-                    page-break-inside: avoid;
-                }
-                h4 {
-                    margin-bottom: 10px;
-                    font-size: 16px;
-                }
-                img {
-                    width: ${anchoVisualFijo}px;
-                    height: auto;
-                    border: 1px solid #ccc;
-                }
+                body { font-family: Arial, sans-serif; margin: 20px; text-align: center; }
+                .lamina-canvas-container { margin-bottom: 30px; page-break-inside: avoid; }
+                h4 { margin-bottom: 10px; font-size: 16px; }
+                img { width: ${anchoVisualFijo}px; height: auto; border: 1px solid #ccc; display:block; margin: 0 auto; }
             </style>
         </head>
         <body>
-    `);
+            <div id="root"></div>
+        </body>
+        </html>`);
+    doc.close();
 
-    for (const cont of contenedores) {
-        if (!cont.dataset.dibujado) {
-            const ancho = parseFloat(cont.dataset.ancho);
-            const alto = parseFloat(cont.dataset.alto);
-            const ubicaciones = JSON.parse(cont.dataset.ubicaciones);
-            const canvasId = cont.dataset.canvasid;
-            await window.dibujarLamina(canvasId, ancho, alto, ubicaciones);
-            cont.dataset.dibujado = "true";
-        }
+    const root = doc.getElementById('root');
 
-        const tituloHTML = cont.querySelector("h4").outerHTML;
+    // Procesar cada contenedor en paralelo sin bloquear la principal
+    contenedores.forEach(cont => {
+        const titulo = cont.querySelector("h4")?.textContent || "";
         const canvas = cont.querySelector("canvas");
-        const dataURL = canvas.toDataURL("image/png",0);
 
-        ventana.document.write(`
-            <div class="lamina-canvas-container">
-                ${tituloHTML}
-                <img src="${dataURL}" alt="Lámina optimizada"/>
-            </div>
-        `);
-    }
+        // Clonar el canvas para no depender del dataset original
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        const ctx = tempCanvas.getContext("2d");
+        ctx.drawImage(canvas, 0, 0);
 
-    ventana.document.write(`</body></html>`);
-    ventana.document.close();
+        const dataURL = tempCanvas.toDataURL("image/jpeg", 0.8);
 
-    ventana.onload = () => {
-        ventana.focus();
-        ventana.print();
-    };
+        const wrapper = doc.createElement('div');
+        wrapper.className = 'lamina-canvas-container';
+
+        const h4 = doc.createElement('h4');
+        h4.textContent = titulo;
+        const img = doc.createElement('img');
+        img.alt = 'Lámina optimizada';
+        img.src = dataURL;
+
+        wrapper.appendChild(h4);
+        wrapper.appendChild(img);
+        root.appendChild(wrapper);
+    });
+
+    // Dar tiempo a que se rendericen las imágenes antes de imprimir
+    setTimeout(() => {
+        try {
+            nuevaVentana.focus();
+            nuevaVentana.print();
+            setTimeout(() => {
+                try { nuevaVentana.close(); } catch (e) { }
+            }, 500);
+        } catch (e) {
+            console.error('Error al imprimir:', e);
+            alert('Ocurrió un error al intentar imprimir. Revisa la consola.');
+        }
+    }, 500);
 }
+
+
 
 
 async function exportarImagenes() {
