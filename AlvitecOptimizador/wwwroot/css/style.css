@@ -241,13 +241,17 @@ body {
     right: 0;
     width: var(--panel-width);
     height: calc(100vh - var(--topbar-height));
-    background-color: #fff;
+    /*background-color: #fff;*/
     border-left: 1px solid #ddd;
     box-shadow: -2px 0 5px rgba(0,0,0,0.05);
     padding: 1rem;
     overflow-y: auto;
     transform: translateX(0);
     transition: transform 0.3s ease, opacity 0.25s ease;
+    background-color: #005f99; /* azul marino */
+    color: yellow; /* letras amarillas */
+    padding: 15px; /* opcional: espacio interno */
+    border-radius: 8px; /* opcional: bordes redondeados */
 }
 
 /* Cortes no ubicados siempre arriba de panel-reporte */
