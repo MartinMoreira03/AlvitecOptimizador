@@ -103,6 +103,10 @@ body {
     gap: 8px;
     align-items: center;
 }
+    .top-bar-left img {
+        width: 45px;
+        height: 45px;
+    }
 
 .top-bar button,
 .top-bar summary {
@@ -123,12 +127,87 @@ body {
     }
 
     .top-bar button.optimizar-button {
-        background-color: #28a745;
+        /*background-color: #28a745;*/
+        background-color: #569CD6;
+        border: none;
+        border-radius: 50%; /* redondeado total */
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s ease;
+        padding: 0;
     }
+.optimizar-button img {
+    width: 50px;
+    height: 50px;
+}
 
-    .top-bar button.limpiar-button {
-        background-color: #dc3545;
-    }
+.top-bar button.limpiar-button {
+    /*background-color: #dc3545;*/
+    background-color: #569CD6;
+    border: none;
+    border-radius: 50%; /* redondeado total */
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+    padding: 0;
+}
+.limpiar-button img {
+    width: 50px;
+    height: 50px;
+    
+}
+.top-bar-right details {
+    display: inline-block;
+    margin: 0 5px; /* espacio entre botones */
+}
+.top-bar details.descargar-button {
+    width: 50px;
+    height: 50px;
+    background-color: #569CD6;
+    border: none;
+    border-radius: 50%; /* redondeado total */
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+    padding: 0;
+    list-style: none; /* quita la flecha por defecto */
+}
+.top-bar-right details.descargar-button summary img { /*Para icono de exportar*/
+    width: 50px;
+    height: 50px;
+}
+.top-bar-right details div {
+    position: absolute;
+    top: 60px; /* debajo del botón */
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    padding: 6px 0;
+    z-index: 10;
+}
+.top-bar button.imprimir-button {
+    background-color: #569CD6;
+    border: none;
+    border-radius: 50%; /* redondeado total */
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+    padding: 0;
+}
+
+.imprimir-button img {
+    width: 50px;
+    height: 50px;
+}
 
 .top-bar details {
     position: relative;

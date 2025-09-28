@@ -24,7 +24,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib/dist/pdf-lib.min.js"></script>
 
-
+    
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <div class="top-bar">
             <div class="top-bar-left">
                 <button id="toggleSidebarBtn" onclick="toggleSidebar()">☰</button>
-                <button onclick="mostrarFormulario()">Agregar Proyecto</button>
+                <button onclick="mostrarFormulario()"><img src="~/img/save.png" alt="Guardar" /></button>
                 <button onclick="toggleVentana()">Ver Proyectos</button>
                 @if (Model.MostrarBotonModificar)
                 {
@@ -157,21 +157,21 @@
             </div>
 
             <div class="top-bar-right">
-                <button type="submit" form="formPrincipal" class="optimizar-button">Optimizar</button>
+                <button type="submit" form="formPrincipal" class="optimizar-button"><img src="~/img/play.png" alt="Optimizar" /></button>
 
                 <form method="post">
-                    <button type="submit" class="limpiar-button" asp-page-handler="Reset">Limpiar Todo</button>
+                    <button type="submit" class="limpiar-button" asp-page-handler="Reset"><img src="~/img/clear.png" alt="Limpiar" /></button>
                 </form>
-                <details>
-                    <summary>Exportar</summary>
+                <details class="descargar-button">
+                    <summary><img src="~/img/exportar.png" alt="Exportar" /></summary>
                     <div>
                         <button onclick="exportarPDF()">Exportar a PDF</button>
                         <button onclick="exportarImagenes()">Exportar como Imágenes</button>
 
                     </div>
                 </details>
-                <button class="imprimir-btn" onclick="imprimirCortes()">
-                    Imprimir
+                <button class="imprimir-button" onclick="imprimirCortes()">
+                    <img src="~/img/imprimir.png" alt="Imprimir" />
                 </button>
 
 
