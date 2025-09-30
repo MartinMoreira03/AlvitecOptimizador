@@ -131,7 +131,14 @@ body {
 .top-bar details {
     position: relative;
 }
-
+.top-bar-right details img {    /*Icono para exportar/descargar*/
+    width: 40px;
+    height: 40px;
+}
+.top-bar-right imprimir-btn img {   /*Icono imprimir*/
+    width: 40px;
+    height: 40px;
+}
     .top-bar details summary {
         list-style: none;
         user-select: none;
