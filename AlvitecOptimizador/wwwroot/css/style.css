@@ -131,11 +131,24 @@ body {
 .top-bar details {
     position: relative;
 }
-.top-bar-right details img {    /*Icono para exportar/descargar*/
+.top-bar-right .exportarMultiples button {  /*Exportar*/
+    background: none;
+    border: none;
+    padding: 5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.top-bar-right .exportarMultiples img {
     width: 40px;
     height: 40px;
+    object-fit: contain; /* Mantiene proporciones dentro del contenedor */
 }
-.top-bar-right button.imprimir-btn img {   /*Icono imprimir*/
+.top-bar-right button.imprimir-btn{
+    background-color:white;
+}
+.top-bar-right button.imprimir-btn img { /*Icono imprimir*/
     width: 40px;
     height: 40px;
 }

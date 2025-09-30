@@ -163,11 +163,10 @@
                     <button type="submit" class="limpiar-button" asp-page-handler="Reset">Limpiar Todo</button>
                 </form>
                 <details>
-                    <summary><img src="~/img/descargar.png" alt="Exportar" /></summary>
-                    <div>
-                        <button onclick="exportarPDF()">Exportar a PDF</button>
-                        <button onclick="exportarImagenes()">Exportar como Imágenes</button>
-
+                    <summary>Exportar</summary>
+                    <div class="exportarMultiples">
+                        <button onclick="exportarPDF()"><img src="~/img/exportarPDF.png" alt="ExportarPDF" /></button>
+                        <button onclick="exportarImagenes()"><img src="~/img/exportarImg.png" alt="ExportarImg" /></button>
                     </div>
                 </details>
                 <button class="imprimir-btn" onclick="imprimirCortes()">
@@ -190,7 +189,7 @@
 
             <form asp-page-handler="ImportarArchivos" method="post" enctype="multipart/form-data">
 
-                <input type="file" id="archivo" name="archivo" accept=".xlsx,.pdf" required />
+                    <input title="Formato Compatibles .xlsx,.pdf" type="file" id="archivo" name="archivo" accept=".xlsx,.pdf" required />
                 <button type="submit">Importar</button>
             </form>
             <form id="formPrincipal" method="post" asp-page-handler="Optimizar" onsubmit="return validarFormulario(event)" novalidate>
@@ -199,8 +198,8 @@
                 <table id="laminasTable">
                     <thead>
                         <tr>
-                            <th>Ancho</th>
-                            <th>Alto</th>
+                            <th>Ancho (mm)</th>
+                            <th>Alto (mm)</th>
                             <th>Cant.</th>
                         </tr>
                     </thead>
@@ -233,8 +232,8 @@
                 <table id="cortesTable">
                     <thead>
                         <tr>
-                            <th>Ancho</th>
-                            <th>Alto</th>
+                            <th>Ancho (mm)</th>
+                            <th>Alto (mm)</th>
                             <th>Cant.</th>
                         </tr>
                     </thead>

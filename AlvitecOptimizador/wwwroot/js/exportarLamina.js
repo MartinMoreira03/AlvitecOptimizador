@@ -308,13 +308,13 @@ async function exportarImagenes() {
         });
         modal.innerHTML = `
             <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 20px;">
-                <button id="btnDescargarZip" style="padding: 10px 20px;">Descargar ZIP</button>
-                <button id="btnCerrarModal" style="padding: 10px 20px;">Cerrar</button>
+                <button id="btnDescargarZip" style="padding: 10px 20px; background-color: #ffc107; color: #212529; border: none; border-radius: 5px; cursor: pointer;">Descargar ZIP</button>
+                <button id="btnCerrarModal" style="padding: 10px 20px; background-color: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;">Cerrar</button>
             </div>
             <div id="paginacionControles" style="display: flex; gap: 10px; margin-bottom: 10px;">
-                <button id="btnAnterior" style="padding: 5px 10px;">Anterior</button>
+                <button id="btnAnterior" style="padding: 5px 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Anterior</button>
                 <span id="paginaActual" style="color: white;">1</span>
-                <button id="btnSiguiente" style="padding: 5px 10px;">Siguiente</button>
+                <button id="btnSiguiente" style="padding: 5px 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">Siguiente</button>
             </div>
             <div id="contenedorImagenes" style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center;"></div>
         `;
