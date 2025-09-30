@@ -640,3 +640,24 @@ body {
         -webkit-appearance: none;
         margin: 0;
     }
+
+.controles-paginador button {
+    background-color: #007acc;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    margin: 0 2px;
+}
+
+    .controles-paginador button:hover:enabled {
+        background-color: #005fa3;
+    }
+
+    .controles-paginador button:disabled {
+        background-color: #a0c8e4;
+        cursor: not-allowed;
+    }
