@@ -84,24 +84,39 @@ async function exportarPDF() {
     pdf.save("Cortes_Optimizacion.pdf");
     document.body.removeChild(overlay);
 }
-function imprimirCortes() {
+async function imprimirCortes() {
     const contenedores = document.querySelectorAll('.lamina-canvas-container');
     if (contenedores.length === 0) {
         alert("No hay resultados para imprimir.");
         return;
     }
 
-    const anchoVisualFijo = 385; // px
+    const anchoVisualFijo = 385;
 
-    const nuevaVentana = window.open('', '_blank');
-    if (!nuevaVentana) {
-        alert("No se pudo abrir la ventana de impresión (bloqueador de popups?).");
-        return;
+    // 1) Forzar el dibujado de todos los canvas
+    for (const cont of contenedores) {
+        if (!cont.dataset.dibujado) {
+            const ancho = parseFloat(cont.dataset.ancho);
+            const alto = parseFloat(cont.dataset.alto);
+            const ubicaciones = JSON.parse(cont.dataset.ubicaciones || "[]");
+            const canvasId = cont.dataset.canvasid;
+            await window.dibujarLamina(canvasId, ancho, alto, ubicaciones);
+            cont.dataset.dibujado = "true";
+        }
     }
 
-    const doc = nuevaVentana.document;
+    // 2) Crear iframe temporal para imprimir
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'absolute';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow.document;
     doc.open();
-    doc.write(`<!doctype html>
+    doc.write(`
+        <!doctype html>
         <html>
         <head>
             <meta charset="utf-8"/>
@@ -113,35 +128,33 @@ function imprimirCortes() {
                 img { width: ${anchoVisualFijo}px; height: auto; border: 1px solid #ccc; display:block; margin: 0 auto; }
             </style>
         </head>
-        <body>
-            <div id="root"></div>
-        </body>
-        </html>`);
+        <body><div id="root"></div></body>
+        </html>
+    `);
     doc.close();
 
     const root = doc.getElementById('root');
 
-    // Procesar cada contenedor en paralelo sin bloquear la principal
+    // 3) Pasar cada canvas como imagen al iframe
     contenedores.forEach(cont => {
         const titulo = cont.querySelector("h4")?.textContent || "";
         const canvas = cont.querySelector("canvas");
 
-        // Clonar el canvas para no depender del dataset original
         const tempCanvas = document.createElement("canvas");
         tempCanvas.width = canvas.width;
         tempCanvas.height = canvas.height;
         const ctx = tempCanvas.getContext("2d");
         ctx.drawImage(canvas, 0, 0);
 
-        const dataURL = tempCanvas.toDataURL("image/jpeg", 0.8);
+        const dataURL = tempCanvas.toDataURL("image/jpeg", 0.9);
 
         const wrapper = doc.createElement('div');
         wrapper.className = 'lamina-canvas-container';
 
         const h4 = doc.createElement('h4');
         h4.textContent = titulo;
+
         const img = doc.createElement('img');
-        img.alt = 'Lámina optimizada';
         img.src = dataURL;
 
         wrapper.appendChild(h4);
@@ -149,18 +162,11 @@ function imprimirCortes() {
         root.appendChild(wrapper);
     });
 
-    // Dar tiempo a que se rendericen las imágenes antes de imprimir
+    // 4) Imprimir y limpiar
     setTimeout(() => {
-        try {
-            nuevaVentana.focus();
-            nuevaVentana.print();
-            setTimeout(() => {
-                try { nuevaVentana.close(); } catch (e) { }
-            }, 500);
-        } catch (e) {
-            console.error('Error al imprimir:', e);
-            alert('Ocurrió un error al intentar imprimir. Revisa la consola.');
-        }
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        document.body.removeChild(iframe);
     }, 500);
 }
 
