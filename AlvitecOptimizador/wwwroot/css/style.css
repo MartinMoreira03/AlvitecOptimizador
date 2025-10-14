@@ -6,24 +6,24 @@
     --gutter: 20px;
 }
 
-/* ==========================================
+/* 
    Reset box-sizing
-   ========================================== */
+  */
 *, *::before, *::after {
     box-sizing: border-box;
 }
 
-/* ==========================================
+/* 
    Layout general
-   ========================================== */
+   */
 body {
     margin: 0;
     font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* ==========================================
+/* 
    Main content: ocupa el espacio sobrante
-   ========================================== */
+  */
 .main-content {
     position: absolute;
     top: var(--topbar-height);
@@ -67,9 +67,9 @@ body {
     max-width: 100%;
 }
 
-/* ==========================================
+/* 
    Top-bar (encima siempre) y controles
-   ========================================== */
+   */
 .top-bar {
     position: fixed;
     top: 0;
@@ -182,9 +182,8 @@ body {
             background-color: #005fa3;
         }
 
-/* ==========================================
-   Sidebar izquierdo
-   ========================================== */
+/* 
+   Sidebar izquierdo*/
 .sidebar {
     position: fixed;
     top: 0;
@@ -242,9 +241,9 @@ body {
     cursor: pointer;
 }
 
-/* ==========================================
+/* 
    Paneles derecha
-   ========================================== */
+  */
 #cortes-no-ubicados,
 .panel-reporte {
     position: fixed;
@@ -277,9 +276,9 @@ body {
     z-index: 1300;
 }
 
-/* ==========================================
+/* 
    Modal general
-   ========================================== */
+   */
 .modal {
     display: none;
     position: fixed;
@@ -432,9 +431,9 @@ body {
         background-color: #c82333;
     }
 
-/* ==========================================
+/* 
    Ajustes responsivos
-   ========================================== */
+    */
 @media (max-width: 768px) {
     .top-bar {
         left: 0;
@@ -522,9 +521,7 @@ body {
     }
 }
 
-/* ==========================================
-   Utilidades pequeñas
-   ========================================== */
+
 .hidden {
     display: none !important;
 }

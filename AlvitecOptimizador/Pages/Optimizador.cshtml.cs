@@ -54,7 +54,7 @@ namespace AlvitecOptimizador.Pages
         // Clave por sesión (o por usuario si preferís)
         private string ClaveBanderaSesion => HttpContext.Session.Id ?? HttpContext.Connection.Id;
 
-        // 🔹 Propiedad pública para que la vista sepa si hay operación en curso
+        //  Propiedad pública para que la vista sepa si hay operación en curso
         public bool OperacionEnCurso => _banderas.ContainsKey(ClaveBanderaSesion);
 
         // Toma atómica: true si la bandera se tomó; false si ya estaba ocupada
@@ -73,7 +73,7 @@ namespace AlvitecOptimizador.Pages
         {
             if (!TryTomarBandera())
             {
-                // Ya hay otra operación en curso → pedimos confirmación
+                // Ya hay otra operación en curso , pedimos confirmación
                 TempData["OperacionPendiente"] = true;
                 return RedirectToPage();
             }
@@ -566,9 +566,6 @@ namespace AlvitecOptimizador.Pages
                     TempData["MensajeError"] = "Ocurrió un error inesperado al modificar el proyecto.";
                     return RedirectToPage();
 
-                    // Alternativa si quieres mostrar el error en la misma página:
-                    // ModelState.AddModelError(string.Empty, "Error al modificar el proyecto: " + ex.Message);
-                    // return Page();
                 }
             });
         }
@@ -675,6 +672,9 @@ namespace AlvitecOptimizador.Pages
             ms.Position = 0;
             using var doc = PdfDocument.Open(ms);
 
+            // patrón que admite decimales con coma en ancho/alto (pero luego ignoramos la parte decimal)
+            var medidaPattern = @"\b(\d+(?:,\d+)?)\s*[xX]\s*(\d+(?:,\d+)?)\b";
+
             foreach (var page in doc.GetPages())
             {
                 var words = page.GetWords().ToList();
@@ -729,11 +729,11 @@ namespace AlvitecOptimizador.Pages
                         textosCol[col] = string.Join(" ", linea).Trim();
                     }
 
-                    // Si no detectó medida en la columna 4, buscar patrón "100x200" en toda la fila
+                    // Si no detectó medida en la columna 4, buscar patrón "100x200" (ahora admite coma decimal) en toda la fila
                     if (string.IsNullOrWhiteSpace(textosCol[3]))
                     {
                         var filaTexto = string.Join(" ", rowWords.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text));
-                        var match = System.Text.RegularExpressions.Regex.Match(filaTexto, @"\b\d+\s*[xX]\s*\d+\b");
+                        var match = Regex.Match(filaTexto, medidaPattern, RegexOptions.IgnoreCase);
                         if (match.Success)
                         {
                             textosCol[3] = match.Value.Trim();
@@ -741,11 +741,11 @@ namespace AlvitecOptimizador.Pages
                             // eliminar la medida encontrada del texto de Tipología si está pegada
                             if (!string.IsNullOrWhiteSpace(textosCol[2]))
                             {
-                                textosCol[2] = System.Text.RegularExpressions.Regex.Replace(
+                                textosCol[2] = Regex.Replace(
                                     textosCol[2],
-                                    System.Text.RegularExpressions.Regex.Escape(match.Value),
+                                    Regex.Escape(match.Value),
                                     "",
-                                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                                    RegexOptions.IgnoreCase
                                 ).Trim();
                             }
                         }
@@ -754,15 +754,15 @@ namespace AlvitecOptimizador.Pages
                     // Si aún no hay medida, intentar extraerla de la columna 3 (Tipología)
                     if (string.IsNullOrWhiteSpace(textosCol[3]) && !string.IsNullOrWhiteSpace(textosCol[2]))
                     {
-                        var posible = System.Text.RegularExpressions.Regex.Match(textosCol[2], @"\b\d+\s*[xX]\s*\d+\b");
+                        var posible = Regex.Match(textosCol[2], medidaPattern, RegexOptions.IgnoreCase);
                         if (posible.Success)
                         {
                             textosCol[3] = posible.Value.Trim();
-                            textosCol[2] = System.Text.RegularExpressions.Regex.Replace(
+                            textosCol[2] = Regex.Replace(
                                 textosCol[2],
-                                System.Text.RegularExpressions.Regex.Escape(posible.Value),
+                                Regex.Escape(posible.Value),
                                 "",
-                                System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                                RegexOptions.IgnoreCase
                             ).Trim();
                         }
                     }
@@ -776,11 +776,24 @@ namespace AlvitecOptimizador.Pages
                     // Parseo robusto de medidas con regex: extraer dos números alrededor de la 'x'
                     if (!string.IsNullOrWhiteSpace(textosCol[3]))
                     {
-                        var m = System.Text.RegularExpressions.Regex.Match(textosCol[3], @"\b(\d+)\s*[xX]\s*(\d+)\b");
-                        if (m.Success && int.TryParse(m.Groups[1].Value, out int ancho) && int.TryParse(m.Groups[2].Value, out int alto))
+                        var m = Regex.Match(textosCol[3], @"\b(\d+(?:,\d+)?)\s*[xX]\s*(\d+(?:,\d+)?)\b", RegexOptions.IgnoreCase);
+                        if (m.Success)
                         {
-                            CortesAncho.Add(ancho);
-                            CortesAlto.Add(alto);
+                            // Tomar la parte entera antes de la coma (ignorar la coma y decimales)
+                            string anchoStr = m.Groups[1].Value.Split(',')[0].Trim();
+                            string altoStr = m.Groups[2].Value.Split(',')[0].Trim();
+
+                            if (int.TryParse(anchoStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ancho) &&
+                                int.TryParse(altoStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int alto))
+                            {
+                                CortesAncho.Add(ancho);
+                                CortesAlto.Add(alto);
+                            }
+                            else
+                            {
+                                CortesAncho.Add(null);
+                                CortesAlto.Add(null);
+                            }
                         }
                         else
                         {
@@ -795,6 +808,9 @@ namespace AlvitecOptimizador.Pages
                     }
                 }
             }
+
+
+
 
             // Guardar en sesión (manteniendo lo anterior)
             var cantidadExistente = HttpContext.Session.GetObject<List<string>>("Form_CortesCantidad") ?? new List<string>();
@@ -849,28 +865,36 @@ namespace AlvitecOptimizador.Pages
                         string.IsNullOrWhiteSpace(txtAlto))
                         break;
 
-                    int? ParseRedondeado(string s)
+                    int? ParseEnteroAntesDeComa(string s)
                     {
                         if (string.IsNullOrWhiteSpace(s)) return null;
 
-                        var limpio = s
-                            .Replace(" ", "")
-                            .Replace(".", "")
-                            .Replace(",", ".")
-                            .Trim();
+                        // Trim inicial
+                        var limpio = s.Trim();
 
-                        if (double.TryParse(limpio, System.Globalization.NumberStyles.Any,
-                                            System.Globalization.CultureInfo.InvariantCulture,
-                                            out var d))
+                        // Si contiene coma decimal, quedarse solo con la parte antes de la coma (ignorar decimales)
+                        if (limpio.Contains(","))
                         {
-                            return (int)Math.Round(d, MidpointRounding.AwayFromZero);
+                            limpio = limpio.Split(',')[0];
                         }
+
+                        // Quitar espacios y puntos usados como separador de miles
+                        limpio = limpio.Replace(" ", "").Replace(".", "");
+
+                        // Eliminar cualquier carácter que no sea dígito o signo negativo
+                        limpio = Regex.Replace(limpio, @"[^\d\-]", "");
+
+                        if (int.TryParse(limpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out int resultado))
+                        {
+                            return resultado;
+                        }
+
                         return null;
                     }
 
-                    var cant = ParseRedondeado(txtCant);
-                    var anch = ParseRedondeado(txtAncho);
-                    var alt = ParseRedondeado(txtAlto);
+                    var cant = ParseEnteroAntesDeComa(txtCant);
+                    var anch = ParseEnteroAntesDeComa(txtAncho);
+                    var alt = ParseEnteroAntesDeComa(txtAlto);
 
                     if (cant.HasValue && anch.HasValue && alt.HasValue)
                     {
@@ -897,9 +921,6 @@ namespace AlvitecOptimizador.Pages
             HttpContext.Session.SetObject("Form_CortesAncho", anchoExistente);
             HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
         }
-
-
-
         private async Task<bool> VerificarConexionBDAsync()
         {
             try
