@@ -11,7 +11,7 @@
 :root {
     --sidebar-width: 300px;
     --topbar-height: 50px;
-    --panel-width: 420px; /* ancho del panel derecho */
+    --panel-width: 420px;
     --gutter: 20px;
 }
 
@@ -270,11 +270,10 @@ body {
     transition: transform 0.3s ease, opacity 0.25s ease;
 }
 
-/* Cortes no ubicados siempre arriba de panel-reporte */
 #cortes-no-ubicados {
-    display: none; /* se muestra solo si hay cortes */
+    display: none; 
     transform: translateX(100%);
-    z-index: 1400; /* mayor que panel-reporte */
+    z-index: 1400; 
 }
 
     #cortes-no-ubicados.show {
@@ -282,7 +281,7 @@ body {
         transform: translateX(0);
     }
 
-/* Panel de reportes por debajo */
+
 .panel-reporte {
     z-index: 1300;
 }

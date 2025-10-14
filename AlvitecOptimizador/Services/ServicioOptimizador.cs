@@ -152,12 +152,7 @@ namespace AlvitecOptimizador.Services
             return resultado;
         }
 
-        ////private int CalcularPuntaje(dynamic o)
-        ////{
-        ////    int dw = o.FreeRect.Width - o.Rect.Width;
-        ////    int dh = o.FreeRect.Height - o.Rect.Height;
-        ////    return Math.Min(dw, dh);
-        ////}
+        
         private int CalcularPuntaje(dynamic o)
         {
             int dw = o.FreeRect.Width - o.Rect.Width;
