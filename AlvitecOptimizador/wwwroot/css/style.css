@@ -1,13 +1,4 @@
-﻿/* ==============================
-   estilos-optimizador.css
-   Versión limpia y consolidada
-   - Se eliminan duplicados
-   - Variables CSS para anchos/alturas comunes
-   - Media queries consolidados (móvil)
-   - Correcciones de z-index y posicionamiento para evitar solapamientos
-   - Comentarios para facilitar personalización
-   ============================== */
-
+﻿
 :root {
     --sidebar-width: 300px;
     --topbar-height: 50px;
