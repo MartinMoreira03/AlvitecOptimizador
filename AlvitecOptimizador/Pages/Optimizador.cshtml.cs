@@ -825,103 +825,142 @@ namespace AlvitecOptimizador.Pages
             altoExistente.AddRange(CortesAlto);
             HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
         }
-        public void ImportarHojaExcel(IFormFile archivo)
+
+
+public void ImportarHojaExcel(IFormFile archivo)
+    {
+        var partesFormateadas = new List<string>();
+        var cortesCantidad = new List<int?>();
+        var cortesAncho = new List<int?>();
+        var cortesAlto = new List<int?>();
+
+        using (var stream = new MemoryStream())
         {
-            var partesFormateadas = new List<string>();
-            var cortesCantidad = new List<int?>();
-            var cortesAncho = new List<int?>();
-            var cortesAlto = new List<int?>();
+            archivo.CopyTo(stream);
+            stream.Position = 0;
 
-            using (var stream = new MemoryStream())
+            IWorkbook workbook;
+            if (Path.GetExtension(archivo.FileName).Equals(".xls", StringComparison.OrdinalIgnoreCase))
             {
-                archivo.CopyTo(stream);
-                stream.Position = 0;
+                workbook = new HSSFWorkbook(stream); // Excel 97-2003
+            }
+            else
+            {
+                workbook = new XSSFWorkbook(stream); // Excel 2007+
+            }
 
-                IWorkbook workbook;
-                if (Path.GetExtension(archivo.FileName).Equals(".xls", StringComparison.OrdinalIgnoreCase))
+            var hoja = workbook.GetSheetAt(0); // Primera hoja
+
+            // Helper local para parsear celda y tomar solo la parte entera antes de coma/punto
+            int? ParseIntAntesDeDecimal(ICell cell)
+            {
+                if (cell == null) return null;
+
+                // Si la celda es numérica, truncamos directamente
+                if (cell.CellType == CellType.Numeric)
                 {
-                    workbook = new HSSFWorkbook(stream); // Excel 97-2003
+                    double v = cell.NumericCellValue;
+                    return (int)Math.Truncate(v);
+                }
+
+                // Si es fórmula, revisamos el resultado en caché
+                if (cell.CellType == CellType.Formula)
+                {
+                    var cached = cell.CachedFormulaResultType;
+                    if (cached == CellType.Numeric)
+                    {
+                        return (int)Math.Truncate(cell.NumericCellValue);
+                    }
+                    if (cached == CellType.String)
+                    {
+                        // caerá en el procesamiento de cadena más abajo
+                    }
+                }
+
+                // Tomar como texto
+                string s = cell.ToString();
+                if (string.IsNullOrWhiteSpace(s)) return null;
+                s = s.Trim();
+
+                // Preferimos tratar la coma como separador decimal (locale español).
+                // Si hay coma, tomar lo que está antes. Si no hay coma pero hay punto, tomar lo que está antes del punto.
+                string antes;
+                if (s.Contains(","))
+                {
+                    antes = s.Split(',')[0];
+                }
+                else if (s.Contains("."))
+                {
+                    antes = s.Split('.')[0];
                 }
                 else
                 {
-                    workbook = new XSSFWorkbook(stream); // Excel 2007+
+                    antes = s;
                 }
 
-                var hoja = workbook.GetSheetAt(0); // Primera hoja
+                // Quitar separadores de miles comunes (espacios y puntos que hayan quedado)
+                antes = antes.Replace(" ", "").Replace(".", "");
 
-                // Comienza en la fila 1 (índice 0 es cabecera)
-                for (int i = 1; i <= hoja.LastRowNum; i++)
+                // Eliminar todo lo que no sea dígito o signo negativo
+                antes = Regex.Replace(antes, @"[^\d\-]", "");
+
+                if (string.IsNullOrWhiteSpace(antes)) return null;
+
+                if (int.TryParse(antes, NumberStyles.Integer, CultureInfo.InvariantCulture, out int resultado))
                 {
-                    var fila = hoja.GetRow(i);
-                    if (fila == null) break;
-
-                    string txtCant = fila.GetCell(2)?.ToString(); // Columna C
-                    string txtAncho = fila.GetCell(3)?.ToString(); // Columna D
-                    string txtAlto = fila.GetCell(4)?.ToString();  // Columna E
-
-                    // Si está todo vacío, salir
-                    if (string.IsNullOrWhiteSpace(txtCant) &&
-                        string.IsNullOrWhiteSpace(txtAncho) &&
-                        string.IsNullOrWhiteSpace(txtAlto))
-                        break;
-
-                    int? ParseEnteroAntesDeComa(string s)
-                    {
-                        if (string.IsNullOrWhiteSpace(s)) return null;
-
-                        // Trim inicial
-                        var limpio = s.Trim();
-
-                        // Si contiene coma decimal, quedarse solo con la parte antes de la coma (ignorar decimales)
-                        if (limpio.Contains(","))
-                        {
-                            limpio = limpio.Split(',')[0];
-                        }
-
-                        // Quitar espacios y puntos usados como separador de miles
-                        limpio = limpio.Replace(" ", "").Replace(".", "");
-
-                        // Eliminar cualquier carácter que no sea dígito o signo negativo
-                        limpio = Regex.Replace(limpio, @"[^\d\-]", "");
-
-                        if (int.TryParse(limpio, NumberStyles.Integer, CultureInfo.InvariantCulture, out int resultado))
-                        {
-                            return resultado;
-                        }
-
-                        return null;
-                    }
-
-                    var cant = ParseEnteroAntesDeComa(txtCant);
-                    var anch = ParseEnteroAntesDeComa(txtAncho);
-                    var alt = ParseEnteroAntesDeComa(txtAlto);
-
-                    if (cant.HasValue && anch.HasValue && alt.HasValue)
-                    {
-                        partesFormateadas.Add($"{cant.Value} - {anch.Value} x {alt.Value} -");
-                        cortesCantidad.Add(cant);
-                        cortesAncho.Add(anch);
-                        cortesAlto.Add(alt);
-                    }
+                    return resultado;
                 }
+
+                return null;
             }
 
-            // Recuperar listas existentes de la sesión
-            var cantidadExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesCantidad") ?? new List<int?>();
-            var anchoExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesAncho") ?? new List<int?>();
-            var altoExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesAlto") ?? new List<int?>();
+            // Comienza en la fila 1 (índice 0 es cabecera)
+            for (int i = 1; i <= hoja.LastRowNum; i++)
+            {
+                var fila = hoja.GetRow(i);
+                if (fila == null) break;
 
-            // Agregar datos nuevos
-            cantidadExistente.AddRange(cortesCantidad);
-            anchoExistente.AddRange(cortesAncho);
-            altoExistente.AddRange(cortesAlto);
+                var celCant = fila.GetCell(2); // Columna C
+                var celAncho = fila.GetCell(3); // Columna D
+                var celAlto = fila.GetCell(4);  // Columna E
 
-            // Guardar en sesión
-            HttpContext.Session.SetObject("Form_CortesCantidad", cantidadExistente);
-            HttpContext.Session.SetObject("Form_CortesAncho", anchoExistente);
-            HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
+                // Si está todo vacío, salir
+                if ((celCant == null || string.IsNullOrWhiteSpace(celCant.ToString())) &&
+                    (celAncho == null || string.IsNullOrWhiteSpace(celAncho.ToString())) &&
+                    (celAlto == null || string.IsNullOrWhiteSpace(celAlto.ToString())))
+                    break;
+
+                var cant = ParseIntAntesDeDecimal(celCant);
+                var anch = ParseIntAntesDeDecimal(celAncho);
+                var alt = ParseIntAntesDeDecimal(celAlto);
+
+                if (cant.HasValue && anch.HasValue && alt.HasValue)
+                {
+                    partesFormateadas.Add($"{cant.Value} - {anch.Value} x {alt.Value} -");
+                    cortesCantidad.Add(cant);
+                    cortesAncho.Add(anch);
+                    cortesAlto.Add(alt);
+                }
+            }
         }
-        private async Task<bool> VerificarConexionBDAsync()
+
+        // Recuperar listas existentes de la sesión
+        var cantidadExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesCantidad") ?? new List<int?>();
+        var anchoExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesAncho") ?? new List<int?>();
+        var altoExistente = HttpContext.Session.GetObject<List<int?>>("Form_CortesAlto") ?? new List<int?>();
+
+        // Agregar datos nuevos
+        cantidadExistente.AddRange(cortesCantidad);
+        anchoExistente.AddRange(cortesAncho);
+        altoExistente.AddRange(cortesAlto);
+
+        // Guardar en sesión
+        HttpContext.Session.SetObject("Form_CortesCantidad", cantidadExistente);
+        HttpContext.Session.SetObject("Form_CortesAncho", anchoExistente);
+        HttpContext.Session.SetObject("Form_CortesAlto", altoExistente);
+    }
+
+    private async Task<bool> VerificarConexionBDAsync()
         {
             try
             {
