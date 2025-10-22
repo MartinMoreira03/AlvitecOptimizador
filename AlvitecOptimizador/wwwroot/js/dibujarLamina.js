@@ -161,7 +161,31 @@ window.mostrarReporteDesperdicio = function () {
         cont.parentElement.style.display = 'block'; // mostrar panel
     }
 };
+window.irALamina = async function (index) {
+    const contenedores = Array.from(document.querySelectorAll('.lamina-canvas-container'));
+    const divObjetivo = contenedores[index];
+    if (!divObjetivo) return;
 
+    // calcular la página
+    const itemsPorPagina = window.__itemsPorPagina || 10;
+    const paginaLamina = index >= 0 ? Math.floor(index / itemsPorPagina) : 0;
+
+    // cambiar la página si es necesario
+    if (window.__paginaActual !== paginaLamina && typeof window.actualizarVista === 'function') {
+        window.__paginaActual = paginaLamina;
+        await window.actualizarVista();
+    }
+
+    // mostrar y hacer scroll
+    divObjetivo.style.display = 'block';
+    const canvas = divObjetivo.querySelector('canvas');
+    if (canvas) {
+        canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        canvas.style.transition = 'box-shadow 0.5s';
+        canvas.style.boxShadow = '0 0 20px 5px red';
+        setTimeout(() => { canvas.style.boxShadow = ''; }, 1500);
+    }
+};
 // Función para cerrar el reporte
 function cerrarReporte() {
     const cont = document.getElementById('contenidoReporte');
